@@ -42,11 +42,11 @@ Download the **Windows x64 ZIP** from the [latest release](https://github.com/27
 
 On the first run, choose **Turkish** or **English**. Setup installs any missing WinGet, Git, Chocolatey, and Scoop tools, checks them, then opens the app. You can change the language later from the footer’s **Language** menu.
 
-Press **Detect geezer's** to scan, pick the apps you want, then press **Sweep!**. If an app is open, Sweepable’r asks before force-closing it. Save your work before agreeing. Discord is excluded because of its update and relaunch behavior.
+Press **Detect geezer's** to scan, pick the apps you want, then press **Sweep!**. If an app is open, Sweepable’r shows a foreground warning above other windows and asks before force-closing it. It restores its window if minimized; No is the default. Save your work before agreeing. Discord is excluded because of its update and relaunch behavior.
 
 **Detect geezer's** also checks this repo for a Sweepable’r update, including development releases. Sweepable’r stays out of the normal app list; the **Sweep the Sweepable’r** text turns green when a verified newer release is available. Clicking that button verifies the download, closes the app, replaces the current copy, and opens it again. **Delete Sweepable’r** asks for confirmation and removes that portable EXE; your saved data and installed tools stay.
 
-The current release is **1.2.5**. The app is still in development and the EXE is unsigned, so Windows may show a warning when you open it.
+The current release is **1.2.6**. The app is still in development and the EXE is unsigned, so Windows may show a warning when you open it.
 
 ## What’s next
 

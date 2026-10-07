@@ -42,11 +42,11 @@ Sağ üstteki küçük kırmızı gardıroba tıklayarak **Güncelle → Sil →
 
 İlk açılışta **Turkish** veya **English** seç. Hazırlık, eksik WinGet, Git, Chocolatey ve Scoop araçlarını kurup kontrol eder; ardından uygulama açılır. Dili daha sonra alttaki **Language** menüsünden değiştirebilirsin.
 
-**Morukları bul** ile tara, güncellemek istediklerini seç ve **Süpür!** düğmesine bas. Açık bir uygulamayı zorla kapatmadan önce onay ister; kabul etmeden önce çalışmalarını kaydet. Discord, güncelleme ve yeniden açılma davranışı nedeniyle kapsam dışında.
+**Morukları bul** ile tara, güncellemek istediklerini seç ve **Süpür!** düğmesine bas. Açık bir uygulamayı zorla kapatmadan önce diğer pencerelerin üzerinde, önde görünen bir uyarıyla onay ister. Küçültülmüşse penceresini geri açar; varsayılan yanıt Hayır. Kabul etmeden önce çalışmalarını kaydet. Discord, güncelleme ve yeniden açılma davranışı nedeniyle kapsam dışında.
 
 **Morukları bul**, geliştirme ön sürümleri dahil bu depoda Süpürücü için de güncelleme arar. Süpürücü normal uygulama listesine eklenmez; doğrulanmış daha yeni bir sürüm varsa **Süpürücü’yü süpür** yazısı yeşile döner. Bu düğmeye tıklayınca indirme doğrulanır, uygulama kapatılıp çalışan kopya değiştirilir ve yeniden açılır. **Süpürücü’yü sil** onaydan sonra o taşınabilir EXE’yi kaldırır; kayıtlı veriler ve kurulu araçlar kalır.
 
-Mevcut sürüm **1.2.5**. Geliştirme devam ediyor. EXE henüz imzalı olmadığı için açarken Windows uyarısı görebilirsin.
+Mevcut sürüm **1.2.6**. Geliştirme devam ediyor. EXE henüz imzalı olmadığı için açarken Windows uyarısı görebilirsin.
 
 ## Sırada ne var?
 

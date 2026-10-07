@@ -334,12 +334,10 @@ public partial class MainWindow : Window
                         continue;
                     }
 
-                    var wantsClose = MessageBox.Show(
+                    var wantsClose = RunningAppPromptService.ConfirmClose(
                         this,
                         string.Format(Text.Get("AppOpenAskClose"), candidate.Name),
-                        Text.AppName,
-                        MessageBoxButton.YesNo,
-                        MessageBoxImage.Question) == MessageBoxResult.Yes;
+                        Text.AppName);
 
                     if (!wantsClose)
                     {
