@@ -8,28 +8,46 @@ public static partial class AppPathResolver
 {
     public static string ResolveOpenTarget(UpdateCandidateViewModel candidate)
     {
-        var installLocation = CleanPath(candidate.InstallLocation);
+        return ResolveOpenTarget(
+            candidate.InstallLocation,
+            candidate.DisplayIcon,
+            candidate.UninstallString,
+            candidate.Catalog.Provider,
+            candidate.Catalog.PackageId ?? candidate.Catalog.Id);
+    }
+
+    public static string ResolveOpenTarget(
+        string installLocationPath,
+        string displayIcon,
+        string uninstallString,
+        string? packageProvider = null,
+        string? packageId = null)
+    {
+        var installLocation = CleanPath(installLocationPath);
         if (Directory.Exists(installLocation))
         {
             return installLocation;
         }
 
-        var iconPath = ExtractExecutablePath(candidate.DisplayIcon);
+        var iconPath = ExtractExecutablePath(displayIcon);
         if (File.Exists(iconPath))
         {
             return iconPath;
         }
 
-        var uninstallPath = ExtractExecutablePath(candidate.UninstallString);
+        var uninstallPath = ExtractExecutablePath(uninstallString);
         if (File.Exists(uninstallPath))
         {
             return uninstallPath;
         }
 
-        var packageManagerPath = ResolvePackageManagerTarget(candidate);
-        if (!string.IsNullOrWhiteSpace(packageManagerPath))
+        if (!string.IsNullOrWhiteSpace(packageProvider) && !string.IsNullOrWhiteSpace(packageId))
         {
-            return packageManagerPath;
+            var packageManagerPath = ResolvePackageManagerTarget(packageProvider, packageId);
+            if (!string.IsNullOrWhiteSpace(packageManagerPath))
+            {
+                return packageManagerPath;
+            }
         }
 
         return string.Empty;
@@ -116,15 +134,14 @@ public static partial class AppPathResolver
         return Environment.ExpandEnvironmentVariables(cleaned);
     }
 
-    private static string ResolvePackageManagerTarget(UpdateCandidateViewModel candidate)
+    private static string ResolvePackageManagerTarget(string providerValue, string packageId)
     {
-        var packageId = candidate.Catalog.PackageId ?? candidate.Catalog.Id;
         if (string.IsNullOrWhiteSpace(packageId))
         {
             return string.Empty;
         }
 
-        var provider = candidate.Catalog.Provider.Trim().ToLowerInvariant();
+        var provider = providerValue.Trim().ToLowerInvariant();
         if (provider is "scoop" or "choco" or "chocolatey" or "winget") PackageIdentity.Require(provider, packageId);
         if (provider == "scoop") packageId = packageId.Split('/')[^1];
         return provider switch

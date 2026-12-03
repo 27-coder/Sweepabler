@@ -26,6 +26,7 @@
         SnapsToDevicePixels="True">
     <Window.Resources>
         <SolidColorBrush x:Key="SelfUpdateAvailableBrush" Color="#6FA982" />
+        <SolidColorBrush x:Key="JunkHintBrush" Color="#E0B46A" />
         <Style TargetType="Button">
             <Setter Property="Height" Value="36" />
             <Setter Property="Padding" Value="14,0" />
@@ -40,6 +41,113 @@
             <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
+        </Style>
+
+        <Style x:Key="DeleteActionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="2"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentForegroundBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Opacity" Value="0.85" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DeletePrimaryActionButton" TargetType="Button" BasedOn="{StaticResource DeleteActionButton}">
+            <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
+        </Style>
+
+        <Style x:Key="SlimDarkScrollBar" TargetType="ScrollBar">
+            <Setter Property="Width" Value="7" />
+            <Setter Property="MinWidth" Value="7" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent" Margin="1,3,2,3">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Background="{DynamicResource ButtonBorderBrush}"
+                                                        CornerRadius="3"
+                                                        Opacity="0.8" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CompactToolbarButton" TargetType="Button">
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Padding" Value="7,0" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CompactToolbarActiveButton" TargetType="Button" BasedOn="{StaticResource CompactToolbarButton}">
+            <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
+        </Style>
+
+        <Style x:Key="CompactChipButton" TargetType="Button" BasedOn="{StaticResource CompactToolbarButton}">
+            <Setter Property="Background" Value="{DynamicResource ButtonBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
         </Style>
 
         <Style x:Key="PreviewButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -110,6 +218,9 @@
                         <Grid Margin="0,1,0,0">
                             <TextBlock x:Name="StatusText" Text="Hazır." FontSize="11"
                                        Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="DeleteStatusText" FontSize="11"
+                                       Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
+                                       Visibility="Collapsed" />
                             <TextBlock x:Name="DeckStatusText" FontSize="11"
                                        Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
                                        Visibility="Collapsed" />
@@ -136,6 +247,23 @@
                         Content="Süpür!"
                         Style="{StaticResource PrimaryButton}"
                         Click="SweepButton_Click"
+                        IsEnabled="False" />
+            </Grid>
+
+            <Grid x:Name="DeleteActions" Grid.Row="1" Margin="0,12,0,10" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Button x:Name="DeleteScanButton"
+                        Style="{StaticResource DeleteActionButton}"
+                        Click="DeleteScanButton_Click" />
+                <Button x:Name="DeleteExecuteButton"
+                        Grid.Column="2"
+                        Style="{StaticResource DeletePrimaryActionButton}"
+                        Click="DeleteExecuteButton_Click"
                         IsEnabled="False" />
             </Grid>
 
@@ -275,6 +403,289 @@
                 </ListBox>
             </Border>
 
+            <Border x:Name="DeletePage" Grid.Row="2" Visibility="Collapsed"
+                    Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                <Border.Resources>
+                    <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimDarkScrollBar}" />
+                </Border.Resources>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="28" />
+                        <RowDefinition Height="1" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="6,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="DeleteAppsTabButton"
+                                    Style="{StaticResource CompactToolbarActiveButton}"
+                                    Click="DeleteAppsTabButton_Click" />
+                            <Button x:Name="DeleteFilesTabButton"
+                                    Margin="4,0,0,0"
+                                    Style="{StaticResource CompactToolbarButton}"
+                                    Click="DeleteFilesTabButton_Click" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="DeleteAppsTools"
+                                    Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <Grid Width="106" Height="20">
+                                <TextBox x:Name="DeleteAppsSearchBox"
+                                         FontSize="10"
+                                         Padding="5,2,5,1"
+                                         VerticalContentAlignment="Center"
+                                         Background="{DynamicResource WindowBackgroundBrush}"
+                                         BorderBrush="{DynamicResource LineBrush}"
+                                         BorderThickness="1"
+                                         Foreground="{DynamicResource InkBrush}"
+                                         CaretBrush="{DynamicResource InkBrush}"
+                                         SelectionBrush="{DynamicResource PrimaryBrush}"
+                                         TextChanged="DeleteAppsSearchBox_TextChanged" />
+                                <TextBlock x:Name="DeleteSearchPlaceholderText"
+                                           FontSize="10"
+                                           Margin="7,0,5,0"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource MutedBrush}"
+                                           IsHitTestVisible="False" />
+                            </Grid>
+                            <Button x:Name="DeleteAppsSortButton"
+                                    Margin="4,0,0,0"
+                                    Style="{StaticResource CompactChipButton}"
+                                    Click="DeleteAppsSortButton_Click" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="DeleteFilesTools"
+                                    Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed">
+                            <Button x:Name="DeleteSelectJunkButton"
+                                    Margin="0,0,4,0"
+                                    Visibility="Collapsed"
+                                    Foreground="{StaticResource JunkHintBrush}"
+                                    Style="{StaticResource CompactChipButton}"
+                                    Click="DeleteSelectJunkButton_Click" />
+                            <Button x:Name="DeleteFolderScopeButton"
+                                    MaxWidth="138"
+                                    Style="{StaticResource CompactChipButton}"
+                                    Click="DeleteFolderScopeButton_Click">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem x:Name="DeleteScopeResetMenuItem"
+                                                  Click="DeleteScopeResetMenuItem_Click" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                                <TextBlock x:Name="DeleteFolderScopeText"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Grid.Row="1" Background="{DynamicResource LineBrush}" />
+
+                    <Grid Grid.Row="2">
+                        <ListBox x:Name="DeleteAppsList"
+                                 ItemsSource="{Binding FilteredDeletableApps}"
+                                 BorderThickness="0" Padding="0"
+                                 Background="Transparent"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="Transparent" Padding="10,6">
+                                        <Border.ContextMenu>
+                                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                <MenuItem Header="{Binding OpenLocationMenuText}"
+                                                          Click="DeleteAppOpenLocationMenuItem_Click" />
+                                                <MenuItem Header="{Binding SystemUninstallerMenuText}"
+                                                          Click="DeleteAppOpenWindowsAppsMenuItem_Click" />
+                                                <Separator />
+                                                <MenuItem Header="{Binding ForceCleanMenuText}"
+                                                          Click="DeleteAppForceCleanMenuItem_Click" />
+                                            </ContextMenu>
+                                        </Border.ContextMenu>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="34" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <CheckBox VerticalAlignment="Center"
+                                                      IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                                      Click="DeleteItemCheckBox_Click" />
+
+                                            <Border Grid.Column="1"
+                                                    Width="24"
+                                                    Height="24"
+                                                    Background="#14000000"
+                                                    BorderBrush="{DynamicResource LineBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="5"
+                                                    VerticalAlignment="Center">
+                                                <Image Source="{Binding IconSource}"
+                                                       Width="16"
+                                                       Height="16"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"
+                                                       Stretch="Uniform"
+                                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                            </Border>
+
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DisplayName}"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource InkBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding SubtitleLine, Mode=OneWay}"
+                                                           FontSize="10"
+                                                           Foreground="{DynamicResource MutedBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Visibility="{Binding SubtitleVisibility}" />
+                                                <TextBlock Text="{Binding SourceLine, Mode=OneWay}"
+                                                           FontSize="9.5"
+                                                           Foreground="{DynamicResource MutedBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+
+                                            <Border Grid.Column="3"
+                                                    Background="{DynamicResource BadgeBackgroundBrush}"
+                                                    BorderBrush="{DynamicResource BadgeBorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="7"
+                                                    Padding="7,2"
+                                                    Margin="8,0,0,0"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding BadgeText, Mode=OneWay}"
+                                                           FontSize="10.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource BadgeForegroundBrush}" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <ListBox x:Name="LargeFilesList"
+                                 ItemsSource="{Binding LargeFiles}"
+                                 Visibility="Collapsed"
+                                 BorderThickness="0" Padding="0"
+                                 Background="Transparent"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="Transparent" Padding="10,6" ToolTip="{Binding FullPath}">
+                                        <Border.ContextMenu>
+                                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                <MenuItem Header="{Binding OpenLocationMenuText}"
+                                                          Click="LargeFileOpenLocationMenuItem_Click" />
+                                                <MenuItem Header="{Binding CopyPathMenuText}"
+                                                          Click="LargeFileCopyPathMenuItem_Click" />
+                                            </ContextMenu>
+                                        </Border.ContextMenu>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="34" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <CheckBox VerticalAlignment="Center"
+                                                      IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                                      Click="DeleteItemCheckBox_Click" />
+
+                                            <Border Grid.Column="1"
+                                                    Width="24"
+                                                    Height="24"
+                                                    Background="#14000000"
+                                                    BorderBrush="{DynamicResource LineBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="5"
+                                                    VerticalAlignment="Center">
+                                                <Image Source="{Binding IconSource}"
+                                                       Width="16"
+                                                       Height="16"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"
+                                                       Stretch="Uniform"
+                                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                            </Border>
+
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding FileName}"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource InkBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding DetailLine, Mode=OneWay}"
+                                                           FontSize="10"
+                                                           Foreground="{DynamicResource MutedBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding JunkHintText, Mode=OneWay}"
+                                                           FontSize="9.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource JunkHintBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Visibility="{Binding JunkVisibility}" />
+                                            </StackPanel>
+
+                                            <Border Grid.Column="3"
+                                                    Background="{DynamicResource BadgeBackgroundBrush}"
+                                                    BorderBrush="{DynamicResource BadgeBorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="7"
+                                                    Padding="7,2"
+                                                    Margin="8,0,0,0"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding BadgeText, Mode=OneWay}"
+                                                           FontSize="10.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource BadgeForegroundBrush}" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <TextBlock x:Name="DeleteEmptyText"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="22,0"
+                                   IsHitTestVisible="False" />
+                    </Grid>
+                </Grid>
+            </Border>
+
             <Border x:Name="DevelopmentPage" Grid.Row="2" Visibility="Collapsed"
                     Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
                     BorderThickness="1" CornerRadius="8" Padding="12,10">
@@ -304,6 +715,10 @@
                         </ContextMenu>
                     </TextBlock.ContextMenu>
                 </TextBlock>
+                <TextBlock x:Name="DeleteFooterText" FontSize="10"
+                           Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Visibility="Collapsed"
+                           ContextMenu="{Binding ContextMenu, ElementName=FooterText}" />
                 <TextBlock x:Name="DevelopmentFooterText" FontSize="10"
                            Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Visibility="Collapsed"

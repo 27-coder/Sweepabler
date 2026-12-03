@@ -21,7 +21,7 @@ Süpürücü, eski uygulamaları bulur ve seçtiklerini günceller. İngilizce a
 
 <p align="center"><img src="docs/media/interface-demo.gif" width="494" alt="Sweepable’r arayüz demosu: güncelleme seçimi ve Güncelle, Sil, Yama, Yedekle alanları arasında geçiş"></p>
 
-Ekran görüntüsü ve demo, kurulu uygulama sürümleri salt okunur biçimde kontrol edilerek gerçek uygulama arayüzünden hazırlandı. Demo seçim ve gardırop geçişlerini gösterir; hiçbir güncelleme kurulmadı. **Sil, Yama ve Yedekle geliştirme önizlemeleridir**; işlem düğmeleri henüz etkin değildir. Demo İngilizce arayüzü gösterir.
+Ekran görüntüsü ve demo, kurulu uygulama sürümleri salt okunur biçimde kontrol edilerek gerçek uygulama arayüzünden hazırlandı. Demo seçim ve gardırop geçişlerini gösterir; hiçbir güncelleme kurulmadı. **Yama ve Yedekle geliştirme önizlemeleridir**; işlem düğmeleri henüz etkin değildir. Demo İngilizce arayüzü gösterir.
 
 ## Neler yapıyor?
 
@@ -29,12 +29,13 @@ Ekran görüntüsü ve demo, kurulu uygulama sürümleri salt okunur biçimde ko
 - Doğrudan indirmelerde aynı anda üç yükleyiciye kadar indirir. Küçük indirmeler önce başlar; büyükler, küçük işler bitene kadar yavaşlar. Kurulumlar tek tek yapılır. Paket yöneticileri kendi indirmelerini yönetir.
 - Python, Anaconda ve Miniconda gibi ilişkili uygulamaları birlikte gösterir. Sürümleri ve seçimleri ayrı kalır.
 - **Korsan-aslanı!** ile seçtiğin uygulamaları güncelleme dışında tutar.
-- İndirilen yükleyicileri kontrol eder ve güncelleme geçmişini bilgisayarında saklar.
+- Seçtiğin uygulamaları (Scoop, Chocolatey, MSI, WinGet veya resmî kaldırıcılarla) kaldırır, sonrasında geride kalan klasör, kırık kısayol ve kayıt defteri artıklarını kontrol etmen için önerir (kayıt defteri anahtarlarını önce `.reg` olarak yedekler), bozuk kaldırıcılar için Zorla Temizle sunar ve kilitli/inatçı dosyalar için süreç kapatma veya yeniden başlatmada silme seçenekleriyle büyük/çöp olabilecek dosyaları Geri Dönüşüm Kutusu'na göndererek temizler.
+- İndirilen yükleyicileri kontrol eder ve güncelleme/temizlik geçmişini bilgisayarında saklar.
 - **Süpürücü’yü süpür** düğmesiyle bu depodan kendini günceller.
 
 Türkçe ve İngilizce kullanılabilir. Küçük bir süpürge yardımcısı da var; taşıyabilir, boyutunu değiştirebilir veya kapatabilirsin.
 
-Sağ üstteki küçük kırmızı gardıroba tıklayarak **Güncelle → Sil → Yama → Yedekle** alanları arasında geçiş yapabilirsin. Güncelle alanı mevcut güncelleme düğmelerini korur. Sil, Yama ve Yedekle alanları şimdilik planlanan özellikleri gösterir; işlem düğmeleri etkin değildir.
+Sağ üstteki küçük kırmızı gardıroba tıklayarak **Güncelle → Sil → Yama → Yedekle** alanları arasında geçiş yapabilirsin. Güncelle mevcut güncelleme araçlarını korur, Sil ise temizlemeden önce kurulu uygulamaları ve en büyük dosyaları inceleyip kaldırmanı sağlar. Yama ve Yedekle alanları şimdilik planlanan özellikleri gösterir; işlem düğmeleri etkin değildir.
 
 ## Çalıştırmak
 

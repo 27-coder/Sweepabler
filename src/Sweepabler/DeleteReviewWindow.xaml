@@ -1,0 +1,252 @@
+<Window x:Class="ProperAppUpdater.DeleteReviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Review before deleting"
+        Icon="Assets/supurucu-polished.ico"
+        Width="560"
+        Height="480"
+        MinWidth="560"
+        MinHeight="480"
+        MaxWidth="560"
+        MaxHeight="480"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        Loaded="Window_Loaded">
+    <Window.Resources>
+        <SolidColorBrush x:Key="CautionTextBrush" Color="#E0B46A" />
+        <SolidColorBrush x:Key="DangerBackgroundBrush" Color="#3D1B1B" />
+        <SolidColorBrush x:Key="DangerBorderBrush" Color="#7A3636" />
+        <SolidColorBrush x:Key="DangerInkBrush" Color="#F2C6C6" />
+
+        <Style TargetType="Button">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="Background" Value="{DynamicResource ButtonBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="3"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentForegroundBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Opacity" Value="0.85" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ConfirmButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
+        </Style>
+
+        <Style x:Key="DangerConfirmButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{StaticResource DangerBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource DangerBorderBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource DangerInkBrush}" />
+        </Style>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="7" />
+            <Setter Property="MinWidth" Value="7" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent" Margin="1,3,2,3">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Background="{DynamicResource ButtonBorderBrush}"
+                                                        CornerRadius="3"
+                                                        Opacity="0.8" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="ReviewRoot"
+            Background="{DynamicResource WindowBackgroundBrush}"
+            Padding="16">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock x:Name="TitleText"
+                       FontSize="19"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource InkBrush}" />
+
+            <TextBlock x:Name="IntroText"
+                       Grid.Row="1"
+                       Margin="0,4,0,10"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource MutedBrush}" />
+
+            <Border Grid.Row="2"
+                    Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                <ListBox x:Name="ItemsList"
+                         ItemsSource="{Binding ReviewItems}"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Focusable" Value="False" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{DynamicResource LineBrush}"
+                                    BorderThickness="0,0,0,1"
+                                    Padding="10,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="34" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Width="26"
+                                            Height="26"
+                                            Background="#14000000"
+                                            BorderBrush="{DynamicResource LineBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            VerticalAlignment="Top"
+                                            Margin="0,1,0,0">
+                                        <Image Source="{Binding IconSource}"
+                                               Width="18"
+                                               Height="18"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               Stretch="Uniform"
+                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" Margin="4,0,8,0">
+                                        <TextBlock Text="{Binding PrimaryTitle}"
+                                                   FontWeight="SemiBold"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource InkBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding ExactDetail}"
+                                                   FontSize="10.5"
+                                                   Foreground="{DynamicResource MutedBrush}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,2,0,0" />
+                                        <TextBlock Text="{Binding CautionNote}"
+                                                   FontSize="10"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource CautionTextBrush}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,3,0,0"
+                                                   Visibility="{Binding CautionVisibility}" />
+                                    </StackPanel>
+
+                                    <Border Grid.Column="2"
+                                            Background="{DynamicResource BadgeBackgroundBrush}"
+                                            BorderBrush="{DynamicResource BadgeBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="7"
+                                            Padding="7,2"
+                                            VerticalAlignment="Top">
+                                        <TextBlock Text="{Binding Badge}"
+                                                   FontSize="10.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource BadgeForegroundBrush}" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <Border x:Name="FileModePanel"
+                    Grid.Row="3"
+                    Margin="0,10,0,0"
+                    Padding="10,8"
+                    Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock x:Name="DeleteModeHintText"
+                               FontSize="11"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource InkBrush}" />
+                    <CheckBox x:Name="PermanentDeleteCheckBox"
+                              Margin="0,7,0,0"
+                              FontSize="11"
+                              Foreground="{DynamicResource MutedBrush}"
+                              Checked="PermanentDeleteCheckBox_Changed"
+                              Unchecked="PermanentDeleteCheckBox_Changed" />
+                </StackPanel>
+            </Border>
+
+            <Grid Grid.Row="4" Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Button x:Name="CancelButton"
+                        Grid.Column="1"
+                        MinWidth="96"
+                        IsCancel="True"
+                        Click="CancelButton_Click" />
+                <Button x:Name="ConfirmButton"
+                        Grid.Column="3"
+                        MinWidth="168"
+                        Style="{StaticResource ConfirmButton}"
+                        Click="ConfirmButton_Click" />
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

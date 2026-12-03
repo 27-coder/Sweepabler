@@ -29,10 +29,23 @@ public static class RunningAppGuard
     /// </summary>
     public static IReadOnlyList<Process> FindBlockingProcesses(UpdateCandidateViewModel candidate)
     {
-        var installLocation = NormalizeDirectory(candidate.InstallLocation);
-        var iconPath = NormalizeFile(AppPathResolver.ExtractExecutablePath(candidate.DisplayIcon));
-        var uninstallPath = NormalizeFile(AppPathResolver.ExtractExecutablePath(candidate.UninstallString));
-        var candidateName = AppMatcher.Normalize(candidate.Name);
+        return FindBlockingProcesses(
+            candidate.Name,
+            candidate.InstallLocation,
+            candidate.DisplayIcon,
+            candidate.UninstallString);
+    }
+
+    public static IReadOnlyList<Process> FindBlockingProcesses(
+        string displayName,
+        string installLocationPath,
+        string displayIcon,
+        string uninstallString)
+    {
+        var installLocation = NormalizeDirectory(installLocationPath);
+        var iconPath = NormalizeFile(AppPathResolver.ExtractExecutablePath(displayIcon));
+        var uninstallPath = NormalizeFile(AppPathResolver.ExtractExecutablePath(uninstallString));
+        var candidateName = AppMatcher.Normalize(displayName);
         var currentProcessId = Environment.ProcessId;
 
         var matches = new List<Process>();

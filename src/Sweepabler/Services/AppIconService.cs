@@ -8,9 +8,66 @@ namespace ProperAppUpdater.Services;
 
 public static class AppIconService
 {
-    private const string FallbackIconSource = "pack://application:,,,/Assets/supurucu-polished.png";
+    private const string FallbackIconSource = "pack://application:,,,/Süpürücü;component/Assets/supurucu-polished.png";
     private const uint ShgfiIcon = 0x000000100;
     private const uint ShgfiLargeIcon = 0x000000000;
+    private const uint ShgfiUseFileAttributes = 0x000000010;
+    private const uint FileAttributeNormal = 0x00000080;
+
+    public static string ResolveFileIconSource(string filePath)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+            {
+                return FallbackIconSource;
+            }
+
+            var extension = Path.GetExtension(filePath);
+            if (extension.Equals(".exe", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".ico", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".lnk", StringComparison.OrdinalIgnoreCase))
+            {
+                return ResolveIconSource(filePath);
+            }
+
+            AppPaths.EnsureCreated();
+            var key = string.IsNullOrWhiteSpace(extension) ? ".file" : extension.ToLowerInvariant();
+            var hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"ext|{key}")));
+            var cachePath = Path.Combine(AppPaths.IconCacheRoot, $"ext-{hash[..16]}.png");
+            SafePath.RequireInside(AppPaths.IconCacheRoot, cachePath);
+            if (File.Exists(cachePath))
+            {
+                return cachePath;
+            }
+
+            return TryWriteShellIcon(key, cachePath, FileAttributeNormal, ShgfiIcon | ShgfiLargeIcon | ShgfiUseFileAttributes)
+                ? cachePath
+                : FallbackIconSource;
+        }
+        catch
+        {
+            return FallbackIconSource;
+        }
+    }
+
+    public static string ResolveAppIconSource(string displayIcon, string uninstallString)
+    {
+        var primary = ResolveIconSource(displayIcon);
+        if (!string.Equals(primary, FallbackIconSource, StringComparison.Ordinal))
+        {
+            return primary;
+        }
+
+        var uninstallExe = AppPathResolver.ExtractExecutablePath(uninstallString);
+        if (!string.IsNullOrWhiteSpace(uninstallExe) &&
+            !Path.GetFileName(uninstallExe).Equals("msiexec.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            return ResolveIconSource(uninstallExe);
+        }
+
+        return FallbackIconSource;
+    }
 
     public static string ResolveIconSource(string displayIcon)
     {
@@ -51,15 +108,19 @@ public static class AppIconService
         return Path.Combine(AppPaths.IconCacheRoot, $"{hash[..20]}.png");
     }
 
-    private static bool TryWriteShellIcon(string iconPath, string cachePath)
+    private static bool TryWriteShellIcon(
+        string iconPath,
+        string cachePath,
+        uint fileAttributes = 0,
+        uint flags = ShgfiIcon | ShgfiLargeIcon)
     {
         var info = new ShellFileInfo();
         var result = SHGetFileInfo(
             iconPath,
-            0,
+            fileAttributes,
             ref info,
             (uint)Marshal.SizeOf<ShellFileInfo>(),
-            ShgfiIcon | ShgfiLargeIcon);
+            flags);
 
         if (result == IntPtr.Zero || info.IconHandle == IntPtr.Zero)
         {

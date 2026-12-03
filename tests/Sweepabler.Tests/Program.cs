@@ -63,7 +63,18 @@ internal static class Program
             ("Self-update detection checks versions without downloading an installer", TestSelfUpdateDetectionAsync),
             ("Unverified newer self-updates cannot signal availability", TestSelfUpdateUnverifiedAsync),
             ("Every self-update detection checks fresh release metadata", TestSelfUpdateDetectionFreshnessAsync),
-            ("Cancelled self-update detection propagates cancellation", TestSelfUpdateDetectionCancellationAsync)
+            ("Cancelled self-update detection propagates cancellation", TestSelfUpdateDetectionCancellationAsync),
+            ("Uninstall command parser handles MSI, quiet, spaces, and rejects shells", DeleteFeatureTests.UninstallCommandParserAsync),
+            ("App removal planner merges sources, excludes self/NoRemove, and flags runtimes", DeleteFeatureTests.AppRemovalPlannerAndParsersAsync),
+            ("Delete safety guard blocks protected paths, outside roots, and junctions", DeleteFeatureTests.DeleteSafetyGuardAsync),
+            ("Large file scanner ranks top files and never traverses junctions", DeleteFeatureTests.LargeFileScannerAsync),
+            ("File deletion defaults to Recycle Bin without silent nuke fallback", DeleteFeatureTests.FileDeletionRoutingAndSafetyAsync),
+            ("Running-app guard delete overload excludes the current process", DeleteFeatureTests.RunningAppGuardExcludesSelfAsync),
+            ("Dedicated app directory guard blocks system, vendor umbrella, self, and junction paths", DeleteFeatureTests.DedicatedAppDirectoryGuardAsync),
+            ("Leftover scanner and force clean isolate app remnants and protect shared folders", DeleteFeatureTests.AppLeftoverScannerAndForceCleanAsync),
+            ("Registry cleanup guard blocks system keys and requires backup before removal", DeleteFeatureTests.RegistryCleanupGuardAndBackupAsync),
+            ("Stubborn delete classifies locks/capacity and safely schedules reboot cleanup", DeleteFeatureTests.StubbornDeleteEscalationAndRebootAsync),
+            ("Junk recommendation rules flag old installers/dumps while sparing user media", DeleteFeatureTests.JunkRecommendationRulesAsync)
         };
 
         var failed = 0;

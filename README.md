@@ -21,7 +21,7 @@ First run requests administrator access and prepares any missing WinGet, Git, Ch
 
 <p align="center"><img src="docs/media/interface-demo.gif" width="494" alt="Animated Sweepable’r interface demo: choose an update and cycle through Update, Delete, Patch, and Backup"></p>
 
-The screenshot and demo use the actual app interface with installed-app versions checked read-only. The demo shows selection and wardrobe navigation; no updates were installed. **Delete, Patch, and Backup are development previews**, with their action buttons disabled.
+The screenshot and demo use the actual app interface with installed-app versions checked read-only. The demo shows selection and wardrobe navigation; no updates were installed. **Patch and Backup are development previews**, with their action buttons disabled.
 
 ## What it does
 
@@ -29,12 +29,13 @@ The screenshot and demo use the actual app interface with installed-app versions
 - Downloads up to three direct installers at once. Smaller downloads start first; large ones slow down while smaller jobs finish. Installation stays one app at a time. Package managers handle their own downloads.
 - Groups related apps, such as Python, Anaconda, and Miniconda, while keeping their versions and selections separate.
 - Keeps chosen apps out of updates through **Pirate Lover!**.
-- Checks downloaded installers and keeps a local update history.
+- Reviews and removes chosen apps (via Scoop, Chocolatey, MSI, WinGet, or official uninstallers), recommends leftover folders, broken shortcuts, and registry keys to review afterwards (backing up registry keys to `.reg` first), offers Force Clean for broken uninstallers, and finds largest/likely-junk files with Recycle Bin by default plus locked-file and delete-on-restart handling.
+- Checks downloaded installers and keeps a local update and cleanup history.
 - Updates itself from this repository through **Sweep the Sweepable’r**.
 
 The app is available in Turkish and English. There’s also a small broom assistant you can move, resize, or close.
 
-Click the small red wardrobe in the top-right corner to cycle through **Update → Delete → Patch → Backup**. Update keeps the existing updater controls. Delete, Patch, and Backup currently show planned features with disabled action buttons.
+Click the small red wardrobe in the top-right corner to cycle through **Update → Delete → Patch → Backup**. Update keeps the existing updater controls, and Delete lets you review installed apps or largest files before cleanup. Patch and Backup currently show planned features with disabled action buttons.
 
 ## Running it
 

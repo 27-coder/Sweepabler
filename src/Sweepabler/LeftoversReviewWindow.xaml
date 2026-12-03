@@ -1,0 +1,269 @@
+<Window x:Class="ProperAppUpdater.LeftoversReviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Also found leftovers"
+        Icon="Assets/supurucu-polished.ico"
+        Width="580"
+        Height="510"
+        MinWidth="580"
+        MinHeight="510"
+        MaxWidth="580"
+        MaxHeight="510"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        Loaded="Window_Loaded">
+    <Window.Resources>
+        <SolidColorBrush x:Key="CautionTextBrush" Color="#E0B46A" />
+        <SolidColorBrush x:Key="DangerBackgroundBrush" Color="#3D1B1B" />
+        <SolidColorBrush x:Key="DangerBorderBrush" Color="#7A3636" />
+        <SolidColorBrush x:Key="DangerInkBrush" Color="#F2C6C6" />
+
+        <Style TargetType="Button">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="Background" Value="{DynamicResource ButtonBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="3"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentForegroundBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Opacity" Value="0.85" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MiniButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="FontSize" Value="10.5" />
+        </Style>
+
+        <Style x:Key="ConfirmButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
+        </Style>
+
+        <Style x:Key="DangerConfirmButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{StaticResource DangerBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource DangerBorderBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource DangerInkBrush}" />
+        </Style>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="7" />
+            <Setter Property="MinWidth" Value="7" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent" Margin="1,3,2,3">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Background="{DynamicResource ButtonBorderBrush}"
+                                                        CornerRadius="3"
+                                                        Opacity="0.8" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="LeftoversRoot"
+            Background="{DynamicResource WindowBackgroundBrush}"
+            Padding="16">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock x:Name="TitleText"
+                       FontSize="19"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource InkBrush}" />
+
+            <TextBlock x:Name="IntroText"
+                       Grid.Row="1"
+                       Margin="0,4,0,8"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource MutedBrush}" />
+
+            <StackPanel Grid.Row="2"
+                        Orientation="Horizontal"
+                        Margin="0,0,0,8">
+                <Button x:Name="SelectAllButton"
+                        Style="{StaticResource MiniButton}"
+                        Click="SelectAllButton_Click" />
+                <Button x:Name="SelectNoneButton"
+                        Margin="6,0,0,0"
+                        Style="{StaticResource MiniButton}"
+                        Click="SelectNoneButton_Click" />
+            </StackPanel>
+
+            <Border Grid.Row="3"
+                    Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                <ListBox x:Name="LeftoversList"
+                         ItemsSource="{Binding Leftovers}"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{DynamicResource LineBrush}"
+                                    BorderThickness="0,0,0,1"
+                                    Background="Transparent"
+                                    Padding="10,8">
+                                <Border.ContextMenu>
+                                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                        <MenuItem Header="{Binding OpenLocationMenuText}"
+                                                  IsEnabled="{Binding CanOpenInExplorer}"
+                                                  Click="OpenLeftoverLocation_Click" />
+                                    </ContextMenu>
+                                </Border.ContextMenu>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="26" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <CheckBox VerticalAlignment="Top"
+                                              Margin="0,2,0,0"
+                                              IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                              Click="LeftoverCheckBox_Click" />
+
+                                    <StackPanel Grid.Column="1" Margin="2,0,8,0">
+                                        <TextBlock Text="{Binding DisplayTitle}"
+                                                   FontWeight="SemiBold"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource InkBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding FullPath}"
+                                                   FontSize="10.5"
+                                                   Foreground="{DynamicResource MutedBrush}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,2,0,0" />
+                                        <TextBlock Text="{Binding ReasonText}"
+                                                   FontSize="10"
+                                                   Foreground="{StaticResource CautionTextBrush}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,2,0,0" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                        <Border Background="{DynamicResource BadgeBackgroundBrush}"
+                                                BorderBrush="{DynamicResource BadgeBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="7"
+                                                Padding="7,2">
+                                            <TextBlock Text="{Binding KindLabel}"
+                                                       FontSize="10"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource BadgeForegroundBrush}" />
+                                        </Border>
+                                        <TextBlock Text="{Binding SizeDisplay}"
+                                                   FontSize="10"
+                                                   HorizontalAlignment="Right"
+                                                   Foreground="{DynamicResource MutedBrush}"
+                                                   Margin="0,3,2,0"
+                                                   Visibility="{Binding SizeVisibility}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <Border x:Name="FileOptionsPanel"
+                    Grid.Row="4"
+                    Margin="0,10,0,0"
+                    Padding="10,8"
+                    Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                <StackPanel>
+                    <TextBlock x:Name="RecycleHintText"
+                               FontSize="11"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource InkBrush}" />
+                    <CheckBox x:Name="PermanentDeleteCheckBox"
+                              Margin="0,7,0,0"
+                              FontSize="11"
+                              Foreground="{DynamicResource MutedBrush}"
+                              Checked="PermanentDeleteCheckBox_Changed"
+                              Unchecked="PermanentDeleteCheckBox_Changed" />
+                </StackPanel>
+            </Border>
+
+            <Grid Grid.Row="5" Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Button x:Name="SkipButton"
+                        Grid.Column="1"
+                        MinWidth="104"
+                        IsCancel="True"
+                        Click="SkipButton_Click" />
+                <Button x:Name="CleanButton"
+                        Grid.Column="3"
+                        MinWidth="168"
+                        Style="{StaticResource ConfirmButton}"
+                        Click="CleanButton_Click" />
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

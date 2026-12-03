@@ -67,6 +67,12 @@ public sealed class InstalledAppScanner
                 Publisher = GetString(appKey, "Publisher"),
                 InstallLocation = GetString(appKey, "InstallLocation"),
                 UninstallString = GetString(appKey, "UninstallString"),
+                QuietUninstallString = GetString(appKey, "QuietUninstallString"),
+                EstimatedSizeBytes = GetEstimatedSizeBytes(appKey),
+                IsWindowsInstaller = IsDwordOne(appKey, "WindowsInstaller"),
+                NoRemove = IsDwordOne(appKey, "NoRemove"),
+                ParentKeyName = GetString(appKey, "ParentKeyName"),
+                RegistrySubKeyName = subKeyName,
                 DisplayIcon = GetString(appKey, "DisplayIcon"),
                 UrlInfoAbout = GetString(appKey, "URLInfoAbout"),
                 UrlUpdateInfo = GetString(appKey, "URLUpdateInfo"),
@@ -90,7 +96,22 @@ public sealed class InstalledAppScanner
 
     private static bool IsHiddenSystemComponent(RegistryKey appKey)
     {
-        return appKey.GetValue("SystemComponent") is int intValue && intValue == 1;
+        return IsDwordOne(appKey, "SystemComponent");
+    }
+
+    private static bool IsDwordOne(RegistryKey appKey, string valueName)
+    {
+        return appKey.GetValue(valueName) is int intValue && intValue == 1;
+    }
+
+    private static long? GetEstimatedSizeBytes(RegistryKey appKey)
+    {
+        return appKey.GetValue("EstimatedSize") switch
+        {
+            int kb when kb > 0 => kb * 1024L,
+            long kb when kb > 0 => kb * 1024L,
+            _ => null
+        };
     }
 
     private static string GetString(RegistryKey key, string valueName)

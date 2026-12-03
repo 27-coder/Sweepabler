@@ -42,6 +42,84 @@ public sealed class PackageManagerUpdateScanner
         return (await ScanWithInventoryAsync(cancellationToken)).Updates;
     }
 
+    public async Task<IReadOnlyList<InstalledPackageInfo>> ScanInstalledPackagesAsync(CancellationToken cancellationToken)
+    {
+        var results = await Task.WhenAll(
+            TryListWingetInstalledAsync(cancellationToken),
+            TryListChocolateyInstalledAsync(cancellationToken),
+            TryListScoopInstalledAsync(cancellationToken));
+
+        return results
+            .SelectMany(list => list)
+            .Where(pkg => !string.IsNullOrWhiteSpace(pkg.PackageId))
+            .GroupBy(pkg => $"{pkg.Provider}|{pkg.PackageId}", StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .OrderBy(pkg => pkg.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public async Task<bool> IsPackageInstalledAsync(string provider, string packageId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(packageId))
+        {
+            return false;
+        }
+
+        var normalizedProvider = provider.Trim().ToLowerInvariant();
+        try
+        {
+            PackageIdentity.Require(normalizedProvider, packageId);
+        }
+        catch
+        {
+            return false;
+        }
+
+        var timeout = TimeSpan.FromMinutes(2);
+        try
+        {
+            switch (normalizedProvider)
+            {
+                case "winget":
+                {
+                    var result = await RunAsync(
+                        "winget",
+                        $"list --id \"{packageId}\" --exact --accept-source-agreements --disable-interactivity",
+                        timeout,
+                        cancellationToken);
+                    if (result.TimedOut) return true;
+                    return ParseWingetInstalled(result.StdOut)
+                        .Any(pkg => pkg.PackageId.Equals(packageId, StringComparison.OrdinalIgnoreCase));
+                }
+
+                case "choco":
+                case "chocolatey":
+                {
+                    var result = await RunAsync("choco", "list --limit-output -r", timeout, cancellationToken);
+                    if (result.TimedOut || result.ExitCode != 0) return true;
+                    return ParseChocolateyInstalled(result.StdOut)
+                        .Any(pkg => pkg.PackageId.Equals(packageId, StringComparison.OrdinalIgnoreCase));
+                }
+
+                case "scoop":
+                {
+                    var result = await RunAsync("powershell.exe", BuildPowerShellCommand("scoop list"), timeout, cancellationToken);
+                    if (result.TimedOut || result.ExitCode != 0) return true;
+                    var bareName = packageId.Split('/')[^1];
+                    return ParseScoopInstalled(result.StdOut)
+                        .Any(pkg => pkg.PackageId.Equals(bareName, StringComparison.OrdinalIgnoreCase));
+                }
+
+                default:
+                    return false;
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return true;
+        }
+    }
+
     /// <summary>
     /// Re-queries a single package manager to see whether <paramref name="packageId"/>
     /// still has a pending update. Used after an update to confirm success without
@@ -606,6 +684,188 @@ public sealed class PackageManagerUpdateScanner
 
     internal sealed record ProcessResult(int ExitCode, string StdOut, string StdErr, bool TimedOut);
 
+    private static async Task<IReadOnlyList<InstalledPackageInfo>> TryListWingetInstalledAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!CommandExists("winget")) return Array.Empty<InstalledPackageInfo>();
+            var result = await RunAsync("winget", "list --accept-source-agreements --disable-interactivity", TimeSpan.FromMinutes(2), cancellationToken);
+            if (result.TimedOut || (result.ExitCode != 0 && string.IsNullOrWhiteSpace(result.StdOut)))
+                return Array.Empty<InstalledPackageInfo>();
+            return ParseWingetInstalled(result.StdOut);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return Array.Empty<InstalledPackageInfo>();
+        }
+    }
+
+    private static async Task<IReadOnlyList<InstalledPackageInfo>> TryListChocolateyInstalledAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!CommandExists("choco")) return Array.Empty<InstalledPackageInfo>();
+            var result = await RunAsync("choco", "list --limit-output -r", TimeSpan.FromMinutes(2), cancellationToken);
+            if (result.TimedOut || (result.ExitCode != 0 && string.IsNullOrWhiteSpace(result.StdOut)))
+                return Array.Empty<InstalledPackageInfo>();
+            return ParseChocolateyInstalled(result.StdOut);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return Array.Empty<InstalledPackageInfo>();
+        }
+    }
+
+    private static async Task<IReadOnlyList<InstalledPackageInfo>> TryListScoopInstalledAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!CommandExists("scoop")) return Array.Empty<InstalledPackageInfo>();
+            var result = await RunAsync("powershell.exe", BuildPowerShellCommand("scoop list"), TimeSpan.FromMinutes(2), cancellationToken);
+            if (result.TimedOut || (result.ExitCode != 0 && string.IsNullOrWhiteSpace(result.StdOut)))
+                return Array.Empty<InstalledPackageInfo>();
+            return ParseScoopInstalled(result.StdOut);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return Array.Empty<InstalledPackageInfo>();
+        }
+    }
+
+    internal static IReadOnlyList<InstalledPackageInfo> ParseWingetInstalled(string output)
+    {
+        var packages = new List<InstalledPackageInfo>();
+        var lines = output.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
+
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var header = lines[index];
+            var idStart = header.IndexOf("Id", StringComparison.Ordinal);
+            var versionStart = header.IndexOf("Version", StringComparison.Ordinal);
+            var availableStart = header.IndexOf("Available", StringComparison.Ordinal);
+            var sourceStart = header.IndexOf("Source", StringComparison.Ordinal);
+
+            if (idStart <= 0 || versionStart <= idStart || sourceStart <= versionStart)
+            {
+                continue;
+            }
+
+            var versionEnd = availableStart > versionStart && availableStart < sourceStart
+                ? availableStart
+                : sourceStart;
+
+            for (index += 1; index < lines.Length; index++)
+            {
+                var line = lines[index];
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    break;
+                }
+
+                if (line.TrimStart().StartsWith("-", StringComparison.Ordinal) ||
+                    line.Length <= sourceStart)
+                {
+                    continue;
+                }
+
+                var source = Slice(line, sourceStart, line.Length - sourceStart).Trim();
+                if (!source.Contains("winget", StringComparison.OrdinalIgnoreCase) &&
+                    !source.Contains("msstore", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var name = Slice(line, 0, idStart).Trim();
+                var packageId = Slice(line, idStart, versionStart - idStart).Trim();
+                var version = Slice(line, versionStart, versionEnd - versionStart).Trim();
+
+                if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(packageId))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    PackageIdentity.Require("winget", packageId);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                packages.Add(new InstalledPackageInfo("winget", packageId, name, version, "WinGet"));
+            }
+        }
+
+        return packages;
+    }
+
+    internal static IReadOnlyList<InstalledPackageInfo> ParseChocolateyInstalled(string output)
+    {
+        var packages = new List<InstalledPackageInfo>();
+        foreach (var rawLine in output.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = rawLine.Split('|');
+            if (parts.Length < 2) continue;
+            var id = parts[0].Trim();
+            var version = parts[1].Trim();
+            if (string.IsNullOrWhiteSpace(id)) continue;
+            if (id.Equals("chocolatey", StringComparison.OrdinalIgnoreCase) ||
+                id.StartsWith("chocolatey-", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            try
+            {
+                PackageIdentity.Require("choco", id);
+            }
+            catch
+            {
+                continue;
+            }
+
+            packages.Add(new InstalledPackageInfo("choco", id, id, version, "Chocolatey"));
+        }
+
+        return packages;
+    }
+
+    internal static IReadOnlyList<InstalledPackageInfo> ParseScoopInstalled(string output)
+    {
+        var packages = new List<InstalledPackageInfo>();
+        foreach (var rawLine in output.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = rawLine.Trim();
+            if (line.Length == 0 ||
+                line.StartsWith("Installed apps", StringComparison.OrdinalIgnoreCase) ||
+                line.StartsWith("Name", StringComparison.OrdinalIgnoreCase) ||
+                line.StartsWith("-", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) continue;
+            var id = parts[0].Trim();
+            var version = parts[1].Trim();
+            if (id.Equals("scoop", StringComparison.OrdinalIgnoreCase)) continue;
+
+            try
+            {
+                PackageIdentity.Require("scoop", id);
+            }
+            catch
+            {
+                continue;
+            }
+
+            packages.Add(new InstalledPackageInfo("scoop", id, id, version, "Scoop"));
+        }
+
+        return packages;
+    }
+
     private sealed record PackageManagerProbeResult(
         IReadOnlyList<PackageManagerUpdate> Updates,
         IReadOnlyList<string> ManagedDisplayNames)
@@ -619,3 +879,10 @@ public sealed class PackageManagerUpdateScanner
 public sealed record PackageManagerScanResult(
     IReadOnlyList<PackageManagerUpdate> Updates,
     IReadOnlyList<string> ManagedDisplayNames);
+
+public sealed record InstalledPackageInfo(
+    string Provider,
+    string PackageId,
+    string DisplayName,
+    string InstalledVersion,
+    string SourceName);

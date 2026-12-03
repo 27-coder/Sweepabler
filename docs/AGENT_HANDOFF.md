@@ -13,7 +13,42 @@ The maintainer's checkout is `C:\Geliştireyrum\Süpürücü\V1`. It is a Git re
 
 Süpürücü is the Turkish product name; Sweepable’r is the English name. The C# root namespace remains `ProperAppUpdater`. The Windows EXE assembly name remains `Süpürücü`. Do not rename these just to make them match the repository name.
 
-The product is a native WPF application targeting .NET 10 for Windows. It is a portable desktop updater with local data. It has no account, web front end, server, or background service. Delete, Patch, and Backup are UI previews whose action buttons are disabled. Update is the working feature.
+The product is a native WPF application targeting .NET 10 for Windows. It is a portable desktop updater and cleanup helper with local data. It has no account, web front end, server, or background service. Update and Delete are working features; Patch and Backup remain UI previews whose action buttons are disabled.
+
+## Delete deck (unreleased working-tree work after v1.2.6)
+
+### Scope and behavior
+
+Switching the wardrobe control to **Delete** (**Sil**) opens an active green workspace with two sub-modes inside the compact 430×340 window:
+
+1. **Apps (`Review apps` / `Uygulamaları incele`)**:
+   - Merges Windows Uninstall registry entries (`InstalledAppScanner`) with installed WinGet, Chocolatey, and Scoop inventories (`PackageManagerUpdateScanner.ScanInstalledPackagesAsync`) in parallel via `AppRemovalPlanner.BuildPlans`.
+   - Excludes Sweepable’r itself (`AppSelfIdentity.IsSelf`), `NoRemove` entries, `ParentKeyName` sub-patches, and entries without an actionable uninstall command.
+   - Supports live inline search filtering (`DeleteAppsSearchBox`), `Size` / `A–Z` sorting, right-click `Open file location`, and `Open Windows Apps`.
+   - Resolves removal priority: Scoop → Chocolatey → MSI (`/x {GUID} /qn /norestart`, normalizing `/I` modify strings) → registry `QuietUninstallString` → WinGet → registry `UninstallString`. `UninstallCommandParser` parses executables and arguments directly and rejects shell wrappers (`cmd.exe`, `powershell.exe`, `pwsh.exe`, `wscript.exe`, `cscript.exe`, `mshta.exe`).
+   - Checks `RunningAppGuard` before uninstalling and uses the same foreground, topmost `RunningAppPromptService.ConfirmClose` dialog (No default) before closing open apps.
+   - Runs uninstallers one at a time with a 20-minute timeout, 30-second heartbeats, child-process tree cleanup on cancellation, and post-uninstall registry/package-manager verification (handling user-cancelled exit codes `1602`/`1223` and brief NSIS self-copy delays without falsely marking still-installed apps removed).
+
+2. **Large files (`Find large files` / `Büyük dosyaları bul`)**:
+   - Defaults to scanning bounded user folders (`Downloads` via `SHGetKnownFolderPath`, `Desktop`, `Documents`, `Videos`, `Pictures`, `Music`, plus Sweepable’r’s own `Downloads` cache) with a bounded top-100 min-heap (`LargeFileScanner`).
+   - Allows picking a custom non-protected folder via `OpenFolderDialog`, with right-click reset back to user folders.
+   - Enforces `DeleteSafetyGuard` on both scan and delete: blocks OS/program directories (`Windows`, `Program Files`, `Program Files (x86)`, `ProgramData`, `$Recycle.Bin`, `System Volume Information`, `Recovery`, `Boot`, `PerfLogs`, `%LOCALAPPDATA%\Microsoft`, `%APPDATA%\Microsoft`), root swap/hibernation/boot files, Sweepable’r’s own executable, directories, out-of-root paths, and NTFS reparse points/junctions/symlinks.
+   - Deletes files through `FileDeletionService`, defaulting to the Windows Recycle Bin via `IFileOperation` (`FOFX_RECYCLEONDELETE | FOF_ALLOWUNDO | FOF_WANTNUKEWARNING | FOF_NOERRORUI`) on an STA thread so items that cannot fit in the Recycle Bin fail cleanly instead of silently permanently deleting. Permanent deletion happens only when explicitly opted into in the review dialog.
+
+3. **Post-uninstall leftovers, Force Clean, and stubborn-item escalation**:
+   - After an app finishes uninstalling (or Force Clean), `AppLeftoverScanner` scans strictly app-scoped leftover targets: remaining `InstallLocation` (never shared with another installed app), matching `%APPDATA%` / `%LOCALAPPDATA%` / `%ProgramData%` subfolders (excluding shared vendor umbrellas), broken `.lnk` shortcuts pointing to the removed app, and leftover `HKCU`/`HKLM` `SOFTWARE` or dead `Uninstall` registry keys.
+   - `LeftoversReviewWindow` surfaces found leftovers with checkboxes (residual install folders, broken shortcuts, and dead Uninstall keys pre-checked; AppData and software registry keys unchecked for deliberate review), right-click `Open in Explorer`, Recycle Bin default for leftover files/folders, and mandatory `.reg` backup under `%LOCALAPPDATA%\Supurucu\RegistryBackups` via `RegistryCleanupService` before any registry deletion.
+   - `AppForceCleaner` provides a guided Force Clean fallback (via right-click `Force clean…` or automatic prompt after a failed uninstall): previews every verified target in `DeleteReviewWindow`, skips shared install folders, moves dedicated folders to the Recycle Bin by default, backs up and removes the dead Uninstall key, then runs the leftover scanner.
+   - When Windows refuses to delete a file or dedicated folder, `FileDeletionService` + `FileLockInspector` (Windows Restart Manager `rstrtmgr.dll`) escalate transparently with foreground consent prompts (`No` default): (1) close non-critical locking user processes (never critical OS hosts like `explorer`/`svchost`/`csrss` or self), (2) offer permanent deletion if `IFileOperation` rejects an item as too large for the Recycle Bin, or (3) schedule `MoveFileExW(..., MOVEFILE_DELAY_UNTIL_REBOOT)` delete-on-next-restart. Safety rejections from `DeleteSafetyGuard` are never escalated.
+   - In **Large files**, `JunkRecommendationRules` flags old Downloads/cache installers, crash dumps/temp/backup files, large logs, and aged Downloads disk images with a *"Likely junk"* hint, footer recommendation, and one-click `Junk? (N)` selection chip.
+   - Both Apps, Force Clean, and Large files require inspecting every target in `DeleteReviewWindow` before execution (`Cancel` focused by default). Audit records are appended atomically to `%LOCALAPPDATA%\Supurucu\delete-history.json` (`DeleteHistoryService`).
+
+### Delete validation and limits
+
+- Release solution build (`Sweepabler.slnx -c Release`): **0 warnings, 0 errors**.
+- Deterministic regression harness: **50/50 passed** (39 existing + 11 Delete suites in `tests/Sweepabler.Tests/DeleteFeatureTests.cs` covering uninstall command parsing, app removal planning & package list parsers, protected-path/dedicated-folder/junction safety guardrails, leftover scanner matching & shared-folder protection, registry key guardrails & mandatory `.reg` backup, Restart Manager critical-process filtering & reboot-delete ordering, Recycle Bin vs permanent routing without silent fallback, junk recommendation rules, and running-app self-exclusion).
+- Isolated `.NET 10` WPF UI smoke (`SWEEPABLER_DATA_ROOT` isolated) rendered and inspected English & Turkish screenshots of empty/populated Delete Apps (157 real read-only registry apps), Large Files with `Junk? (N)` recommendation chip (5 sample scratch files), `DeleteReviewWindow` for apps and files, `LeftoversReviewWindow` in English and Turkish, untouched disabled `Patch` deck preview, and `IFileOperation` COM CLSID resolution.
+- Limits: automated QA did not uninstall a live application on the host machine, modify the real host registry, schedule a real reboot deletion, or place a file into the user’s real Recycle Bin; `Sweepabler.csproj` remains at version `1.2.6` until a release is explicitly cut.
 
 ## v1.2.6: visible confirmation for running applications
 
@@ -95,7 +130,22 @@ The temporary harness is outside the repository, under the maintainer's Codex wo
 | `src/Sweepabler/App.xaml.cs` | Startup, settings, required-tool setup, exception reporting |
 | `src/Sweepabler/MainWindow.xaml` | Main updater UI and workspace presentation |
 | `src/Sweepabler/MainWindow.xaml.cs` | Detection, selected update loop, progress, cancellation, app-close consent |
-| `src/Sweepabler/MainWindow.Decks.cs` | Update/Delete/Patch/Backup navigation |
+| `src/Sweepabler/MainWindow.Decks.cs` | Update/Delete/Patch/Backup navigation and palette switching |
+| `src/Sweepabler/MainWindow.Delete.cs` | Delete deck scan, filter/scope, review, uninstall, and file-cleanup orchestration |
+| `src/Sweepabler/DeleteReviewWindow.*` | Pre-deletion review dialog for selected apps, Force Clean, and large files |
+| `src/Sweepabler/LeftoversReviewWindow.*` | Post-uninstall leftover and junk recommendation checklist dialog |
+| `src/Sweepabler/Services/AppRemovalPlanner.cs` | Registry + package-manager removal planning and runtime caution flags |
+| `src/Sweepabler/Services/AppRemovalExecutor.cs` | Verified one-by-one uninstaller execution with cancellation cleanup |
+| `src/Sweepabler/Services/AppLeftoverScanner.cs` | Post-uninstall residual install folder, AppData, broken shortcut, and registry scanner |
+| `src/Sweepabler/Services/AppForceCleaner.cs` | Safe Force Clean fallback for broken/stubborn app uninstallers |
+| `src/Sweepabler/Services/RegistryCleanupService.cs` | Bounded registry deletion with mandatory `.reg` backup under `RegistryBackups` |
+| `src/Sweepabler/Services/FileLockInspector.cs` | Windows Restart Manager (`rstrtmgr.dll`) locking-process inspector |
+| `src/Sweepabler/Services/JunkRecommendationRules.cs` | Conservative likely-junk heuristics for Large Files recommendations |
+| `src/Sweepabler/Services/UninstallCommandParser.cs` | Direct MSI/quiet/registry uninstall command parser (no shell wrappers) |
+| `src/Sweepabler/Services/LargeFileScanner.cs` | Bounded top-N large-file scanner across safe user roots or custom folders |
+| `src/Sweepabler/Services/DeleteSafetyGuard.cs` | Protected system path, root-bound, and reparse-point/junction guardrails |
+| `src/Sweepabler/Services/FileDeletionService.cs` | Recycle Bin (`IFileOperation`) default and opt-in permanent file deletion |
+| `src/Sweepabler/Services/DeleteHistoryService.cs` | Atomic local audit log (`delete-history.json`) |
 | `src/Sweepabler/MainWindow.SelfUpdate.cs` | Self-update UI state and detection integration |
 | `src/Sweepabler/SweepAssistantWindow.*` | Draggable broom assistant and update presentation |
 | `src/Sweepabler/PirateLoverWindow.*` | Ignore picker |
@@ -134,13 +184,14 @@ The temporary harness is outside the repository, under the maintainer's Codex wo
 - New shortcut cleanup is scoped to shortcuts created by the specific successful update. Existing shortcuts stay.
 - Ignore-list edits must replace the checked set, including removals, and preserve distinct versions/family selections where applicable.
 - The broom assistant can be closed without cancelling the update. Its visual assets are runtime resources, not an independent web/pet service.
-- Delete, Patch, and Backup are development previews. Do not imply their disabled actions work in a release note.
+- Delete requires explicit item selection and confirmation in `DeleteReviewWindow` before uninstalling apps or cleaning files; files default to Recycle Bin and must never silently fall back to permanent deletion.
+- Patch and Backup remain development previews. Do not imply their disabled actions work in a release note.
 
 ## Local data and test isolation
 
 Default data root: `%LOCALAPPDATA%\Supurucu`.
 
-Important files/directories: `settings.json`, `history.json`, `catalog.user.json`, `unsupported-apps.json`, `unsupported.ignore.json`, `blocked-updates.json`, `Downloads`, `Icons`, `GitHubCache`, `assistant-scale.txt`, `crash.log`, and `self-maintenance.log`.
+Important files/directories: `settings.json`, `history.json`, `delete-history.json`, `catalog.user.json`, `unsupported-apps.json`, `unsupported.ignore.json`, `blocked-updates.json`, `Downloads`, `Icons`, `GitHubCache`, `RegistryBackups`, `assistant-scale.txt`, `crash.log`, and `self-maintenance.log`.
 
 `AppPaths` supports `SWEEPABLER_DATA_ROOT` as an override for an isolated test data directory. Set it before the process starts because the paths are static. Use a fresh directory under work for UI tests, or explicitly back up and restore any user data that a test must inspect. Never publish settings, local history, credentials, or user override catalogs as source/release assets.
 

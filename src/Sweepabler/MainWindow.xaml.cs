@@ -65,8 +65,16 @@ public partial class MainWindow : Window
 
     public void ShowRecoverableError(string message)
     {
-        SetStatus(Text.Get("RecoverableError"));
-        FooterText.Text = message;
+        if (WorkspaceSwitcher.SelectedDeck == Controls.WorkspaceDeck.Delete)
+        {
+            DeleteStatusText.Text = Text.Get("RecoverableError");
+            DeleteFooterText.Text = message;
+        }
+        else
+        {
+            SetStatus(Text.Get("RecoverableError"));
+            FooterText.Text = message;
+        }
         _isBusy = false;
         UpdateButtons();
     }
@@ -776,6 +784,7 @@ public partial class MainWindow : Window
         LanguageMenuItem.IsEnabled = !_isBusy && !_isClosing;
         WorkspaceSwitcher.IsEnabled = !_isBusy && !_isClosing;
         SweepButton.IsEnabled = !_isBusy && !_isClosing && Updates.Any(candidate => candidate.IsSelected && candidate.UpdateAvailable);
+        UpdateDeleteButtons();
     }
 
     private void SetStatus(string message)

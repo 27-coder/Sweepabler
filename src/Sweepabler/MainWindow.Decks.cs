@@ -7,12 +7,6 @@ namespace ProperAppUpdater;
 
 public partial class MainWindow
 {
-    private static readonly string[] DeckBrushKeys =
-    [
-        "WindowBackgroundBrush", "WindowBorderBrush", "PanelBrush", "InkBrush", "MutedBrush",
-        "LineBrush", "ButtonBackgroundBrush", "ButtonBorderBrush", "PrimaryBrush", "PrimaryForegroundBrush", "AccentForegroundBrush"
-    ];
-
     private void WorkspaceSwitcher_SelectedDeckChanged(object? sender, EventArgs e)
     {
         RefreshDeckLocalization();
@@ -29,7 +23,8 @@ public partial class MainWindow
         DeckStatusText.Text = Text.Get("DeckInDevelopment");
         DevelopmentBadgeText.Text = Text.Get("DeckPlanned");
         DevelopmentFooterText.Text = Text.Get("DeckPreviewFooter");
-        if (deck != WorkspaceDeck.Update)
+
+        if (deck is WorkspaceDeck.Patch or WorkspaceDeck.Backup)
         {
             DeckTitleText.Text = Text.Get($"Deck{deck}Title");
             DeckDescriptionText.Text = Text.Get($"Deck{deck}Description");
@@ -39,52 +34,39 @@ public partial class MainWindow
             PreviewFindButton.ToolTip = Text.Get("DeckPreviewFooter");
             PreviewSweepButton.ToolTip = Text.Get("DeckPreviewFooter");
         }
+
+        RefreshDeleteLocalization();
         ApplyDeck();
     }
 
     private void ApplyDeck()
     {
         var deck = WorkspaceSwitcher.SelectedDeck;
-        var update = deck == WorkspaceDeck.Update;
+        var isUpdate = deck == WorkspaceDeck.Update;
+        var isDelete = deck == WorkspaceDeck.Delete;
+        var isPreview = !isUpdate && !isDelete;
+
         UpdateActions.Visibility = UpdatePage.Visibility = StatusText.Visibility = FooterText.Visibility =
-            update ? Visibility.Visible : Visibility.Collapsed;
+            isUpdate ? Visibility.Visible : Visibility.Collapsed;
+        DeleteActions.Visibility = DeletePage.Visibility = DeleteStatusText.Visibility = DeleteFooterText.Visibility =
+            isDelete ? Visibility.Visible : Visibility.Collapsed;
         PreviewActions.Visibility = DevelopmentPage.Visibility = DeckStatusText.Visibility = DevelopmentFooterText.Visibility =
-            update ? Visibility.Collapsed : Visibility.Visible;
+            isPreview ? Visibility.Visible : Visibility.Collapsed;
 
         // Window-scoped colors leave the broom assistant and all other windows alone.
-        foreach (var key in DeckBrushKeys) Resources.Remove(key);
-        string[] colors = deck switch
-        {
-            WorkspaceDeck.Update =>
-                [WorkspacePalette.Background(deck), "#3E2B1C", "#28160C", "#DFD4CB", "#B3A295", "#3E2B1C", "#2D1C11", "#4B3121", "#382011", "#CFBEB0", "#A97B5A"],
-            WorkspaceDeck.Delete =>
-                [WorkspacePalette.Background(deck), "#1E3023", "#0C1D13", "#D4DED6", "#9BAC9F", "#1E3023", "#102318", "#273E2E", "#193225", "#BDD0C2", "#789785"],
-            WorkspaceDeck.Patch =>
-                [WorkspacePalette.Background(deck), "#20304A", "#0D1E37", "#D2DAE5", "#9FABBF", "#20304A", "#13243C", "#2B3E5B", "#1B2D48", "#BEC9D8", "#8196B5"],
-            WorkspaceDeck.Backup =>
-                [WorkspacePalette.Background(deck), "#222222", "#030303", "#D4D4D4", "#A2A2A2", "#202020", "#090909", "#2B2B2B", "#191919", "#C0C0C0", "#999999"],
-            _ => throw new ArgumentOutOfRangeException(nameof(deck))
-        };
-        for (var index = 0; index < DeckBrushKeys.Length; index++)
-        {
-            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[index]));
-            brush.Freeze();
-            Resources[DeckBrushKeys[index]] = brush;
-        }
-        Resources["BadgeBackgroundBrush"] = Resources["ButtonBackgroundBrush"];
-        Resources["BadgeBorderBrush"] = Resources["LineBrush"];
-        Resources["BadgeForegroundBrush"] = Resources["AccentForegroundBrush"];
-        Resources["FamilyBackgroundBrush"] = Resources["ButtonBackgroundBrush"];
-        Resources["FamilyHeaderBrush"] = Resources["PrimaryBrush"];
-        Resources["FamilyBorderBrush"] = Resources["LineBrush"];
-        Resources["FamilyForegroundBrush"] = Resources["InkBrush"];
+        WorkspacePalette.ApplyDeckResources(Resources, deck);
+        UpdateDeleteModeVisuals();
     }
 
     private void AnimateDeckSwipe()
     {
         if (!SystemParameters.ClientAreaAnimation) return;
-        var update = WorkspaceSwitcher.SelectedDeck == WorkspaceDeck.Update;
-        FrameworkElement[] parts = update ? [UpdateActions, UpdatePage] : [PreviewActions, DevelopmentPage];
+        FrameworkElement[] parts = WorkspaceSwitcher.SelectedDeck switch
+        {
+            WorkspaceDeck.Update => [UpdateActions, UpdatePage],
+            WorkspaceDeck.Delete => [DeleteActions, DeletePage],
+            _ => [PreviewActions, DevelopmentPage]
+        };
         foreach (var part in parts)
         {
             var move = new TranslateTransform();
