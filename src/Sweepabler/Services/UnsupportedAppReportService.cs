@@ -122,8 +122,7 @@ public sealed class UnsupportedAppReportService
         var registryPath = app.RegistryPath;
 
         if (ContainsAny(registryPath, "Steam App") ||
-            ContainsAny(publisher, "Valve", "CAPCOM", "FromSoftware", "Destructive Creations") ||
-            ContainsAny(name, "Counter-Strike", "ELDEN RING", "Dave The Diver", "Devil May Cry", "Yakuza", "Sekiro", "Hatred", "Banana"))
+            ContainsAny(publisher, "Valve"))
         {
             return true;
         }
@@ -140,10 +139,6 @@ public sealed class UnsupportedAppReportService
                 "Hotfix",
                 "Update for SQL Server",
                 "Browser for SQL Server",
-                "SQL Server 2019 T-SQL Language Service",
-                "SQL Server 2019 Setup",
-                "Microsoft VSS Writer for SQL Server",
-                "Microsoft SQL Server 2019 (64-bit)",
                 "Microsoft Teams Meeting Add-in",
                 "Microsoft Update Health Tools",
                 "Mozilla Maintenance Service"))
@@ -164,8 +159,6 @@ public sealed class UnsupportedAppReportService
                 "Windows SDK",
                 "WPTx64",
                 "vs_CoreEditorFonts",
-                "TeighaX",
-                "CEF for SOLIDWORKS",
                 "Epic Online Services",
                 "GameInput",
                 "OLE DB Driver",
@@ -181,24 +174,7 @@ public sealed class UnsupportedAppReportService
                 "Sürücüsü",
                 "Chipset Software",
                 "NVIDIA",
-                "Realtek",
-                "Focusrite Audio Drivers",
-                "Razer Chroma",
-                "Razer Synapse",
-                "PUSAT K3",
-                "ugeeTablet"))
-        {
-            return true;
-        }
-
-        if (ContainsAny(name,
-                "EasyTuneEngineService",
-                "GService",
-                "DaVinci Resolve Control Panels",
-                "3DEXPERIENCE Exchange",
-                "3DEXPERIENCE Marketplace",
-                "Autodesk Network License Manager",
-                "SOLIDWORKS 2023 SP04"))
+                "Realtek"))
         {
             return true;
         }

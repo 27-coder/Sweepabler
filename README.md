@@ -47,7 +47,7 @@ Press **Detect geezer's** to scan, pick the apps you want, then press **Sweep!**
 
 **Detect geezer's** also checks this repo for a Sweepable’r update, including development releases. Sweepable’r stays out of the normal app list; the **Sweep the Sweepable’r** text turns green when a verified newer release is available. Clicking that button verifies the download, closes the app, replaces the current copy, and opens it again. **Delete Sweepable’r** asks for confirmation and removes that portable EXE; your saved data and installed tools stay.
 
-The current release is **1.2.6**. The app is still in development and the EXE is unsigned, so Windows may show a warning when you open it.
+The current stable release is **1.2.6**, and the latest development pre-release is **1.3.0-dev**. The app is still in development and the EXE is unsigned, so Windows may show a warning when you open it.
 
 ## What’s next
 

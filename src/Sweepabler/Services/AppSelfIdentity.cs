@@ -25,7 +25,7 @@ public static class AppSelfIdentity
         {
             DisplayName = "Süpürücü",
             DisplayVersion = version,
-            Publisher = "vneex",
+            Publisher = "Able'r",
             InstallLocation = AppContext.BaseDirectory,
             DisplayIcon = Path.Combine(AppContext.BaseDirectory, "Süpürücü.exe"),
             RegistryPath = "self"
