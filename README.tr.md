@@ -48,7 +48,7 @@ Sağ üstteki küçük kırmızı gardıroba tıklayarak **Güncelle → Sil →
 
 **Morukları bul**, geliştirme ön sürümleri dahil bu depoda Süpürücü için de güncelleme arar. Süpürücü normal uygulama listesine eklenmez; doğrulanmış daha yeni bir sürüm varsa **Süpürücü’yü süpür** yazısı yeşile döner. Bu düğmeye tıklayınca indirme doğrulanır, uygulama kapatılıp çalışan kopya değiştirilir ve yeniden açılır. **Süpürücü’yü sil** onaydan sonra o taşınabilir EXE’yi kaldırır; kayıtlı veriler ve kurulu araçlar kalır.
 
-Mevcut kararlı sürüm **1.3.0**. Geliştirme devam ediyor. EXE henüz imzalı olmadığı için açarken Windows uyarısı görebilirsin.
+Mevcut kararlı sürüm **1.3.1**. Geliştirme devam ediyor. EXE henüz imzalı olmadığı için açarken Windows uyarısı görebilirsin.
 
 ## Sırada ne var?
 
