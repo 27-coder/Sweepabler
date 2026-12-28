@@ -290,7 +290,23 @@ public static class WindowsPatchCatalog
             RequiresExplorerRestart: true,
             RegistryRules:
             [
-                new(RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "HideFileExt", RegistryValueKind.DWord, 0),
+                new(RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "HideFileExt", RegistryValueKind.DWord, 0)
+            ],
+            DisableServices: Array.Empty<string>(),
+            DisableScheduledTasks: Array.Empty<string>(),
+            CompanionAppxNames: Array.Empty<string>()),
+
+        new PatchControlSpec(
+            Id: "explorer-hidden-files",
+            Category: PatchCategory.Freedom,
+            Risk: PatchRiskLevel.Caution,
+            TitleKey: "PatchCtrlExplorerHiddenTitle",
+            SummaryKey: "PatchCtrlExplorerHiddenSummary",
+            CautionKey: "PatchCtrlExplorerHiddenCaution",
+            MinWindowsBuild: 0,
+            RequiresExplorerRestart: true,
+            RegistryRules:
+            [
                 new(RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Hidden", RegistryValueKind.DWord, 1)
             ],
             DisableServices: Array.Empty<string>(),

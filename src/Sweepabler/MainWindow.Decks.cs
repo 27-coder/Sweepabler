@@ -1,200 +1,116 @@
 using System.Windows;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using ProperAppUpdater.Controls;
 
 namespace ProperAppUpdater;
 
+public enum HeaderSceneMode
+{
+    Sweep,
+    KickApps,
+    FightWindow,
+    Backup
+}
+
 public partial class MainWindow
 {
-    /// <summary>
-    /// Modular header companion slot specification living in the ex-logo position.
-    /// Currently configured for the 2027 Snowman; post-2027, swap this record to the
-    /// tail-chasing cat spritesheet without changing MainWindow layout.
-    /// </summary>
-    private sealed record HeaderCompanionSpec(
-        string SheetPath,
-        int FrameCount,
-        double Fps,
-        int StaticFallbackFrame,
-        string TooltipKey,
-        string HideMenuKey,
-        bool SupportsGreetingBubble);
+    private bool _isHeaderActionRunning;
+    private HeaderSceneMode? _loadedHeaderScene;
 
-    private static readonly HeaderCompanionSpec ActiveHeaderCompanion = new(
-        SheetPath: "Assets/animations/snowman_2027.png",
-        FrameCount: 44,
-        Fps: 11.5,
-        StaticFallbackFrame: 20,
-        TooltipKey: "SnowmanTooltip",
-        HideMenuKey: "SnowmanHideMenu",
-        SupportsGreetingBubble: true);
-
-    private static readonly SolidColorBrush SnowmanHelloTextBrush = CreateFrozenBrush(0xFF, 0xF7, 0xE3, 0xA3);
-    private static readonly SolidColorBrush SnowmanHelloBorderBrush = CreateFrozenBrush(0x99, 0xE8, 0xC2, 0x52);
-    private static readonly SolidColorBrush SnowmanKissTextBrush = CreateFrozenBrush(0xFF, 0xFF, 0xB8, 0xC6);
-    private static readonly SolidColorBrush SnowmanKissBorderBrush = CreateFrozenBrush(0xA6, 0xF2, 0x5C, 0x7A);
-
-    private bool _companionsInitialized;
-    private int _lastSnowmanSpeechState = -1;
-    private SweepAssistantWindow? _taskbarCompanion;
-    private bool _taskbarCompanionDismissedByUser;
-
-    /// <summary>Optional hook for isolated single-window screenshot tests.</summary>
-    internal bool SuppressTaskbarCompanion { get; set; }
-
-    private static SolidColorBrush CreateFrozenBrush(byte a, byte r, byte g, byte b)
+    private static (string Sheet, int Frames, int Columns, double Fps, int LoopStart, string TooltipKey) GetHeaderSceneSpec(HeaderSceneMode mode) => mode switch
     {
-        var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
-        brush.Freeze();
-        return brush;
-    }
-
-    private static AssistantSceneMode DeckToSceneMode(WorkspaceDeck deck) => deck switch
-    {
-        WorkspaceDeck.Delete => AssistantSceneMode.KickApps,
-        WorkspaceDeck.Patch => AssistantSceneMode.FightWindow,
-        WorkspaceDeck.Backup => AssistantSceneMode.Backup,
-        _ => AssistantSceneMode.Sweep
+        HeaderSceneMode.KickApps => ("Assets/animations/page2_kick.png", 96, 12, 26.0, 1, "DioramaDeleteTip"),
+        HeaderSceneMode.FightWindow => ("Assets/animations/page3_fight.png", 112, 14, 26.0, 0, "DioramaPatchTip"),
+        HeaderSceneMode.Backup => ("Assets/animations/page4_backup.png", 72, 9, 24.0, 0, "DioramaBackupTip"),
+        _ => ("Assets/animations/page1_sweep.png", 40, 8, 24.0, 1, "DioramaUpdateTip")
     };
 
-    private void InitializeRooftopAnimations()
-    {
-        if (_companionsInitialized)
-        {
-            return;
-        }
-
-        _companionsInitialized = true;
-        Snowman2027Sprite.FrameChanged += Snowman2027Sprite_FrameChanged;
-        Snowman2027Sprite.LoadSheet(
-            ActiveHeaderCompanion.SheetPath,
-            ActiveHeaderCompanion.FrameCount,
-            ActiveHeaderCompanion.Fps,
-            startFrame: 0,
-            staticFallbackFrame: ActiveHeaderCompanion.StaticFallbackFrame);
-
-        EnsureTaskbarCompanion(forceShow: false);
-        RefreshRooftopLocalization();
-    }
-
-    private void EnsureTaskbarCompanion(bool forceShow)
-    {
-        if (_isClosing || SuppressTaskbarCompanion)
-        {
-            return;
-        }
-
-        if (_taskbarCompanionDismissedByUser && !forceShow)
-        {
-            return;
-        }
-
-        if (_taskbarCompanion is { IsClosedByUser: false, IsLoaded: true })
-        {
-            if (!_isBusy)
-            {
-                _taskbarCompanion.SetIdleMode(DeckToSceneMode(WorkspaceSwitcher.SelectedDeck));
-            }
-            if (_taskbarCompanion.Visibility != Visibility.Visible)
-            {
-                _taskbarCompanion.Show();
-                _taskbarCompanion.ResumePlayback();
-            }
-            return;
-        }
-
-        _taskbarCompanionDismissedByUser = false;
-        var mode = DeckToSceneMode(WorkspaceSwitcher.SelectedDeck);
-        var companion = new SweepAssistantWindow(mode)
-        {
-            Owner = this
-        };
-        companion.Closed += TaskbarCompanion_Closed;
-        _taskbarCompanion = companion;
-        companion.SetIdleMode(mode);
-        companion.Show();
-    }
-
-    private void TaskbarCompanion_Closed(object? sender, EventArgs e)
-    {
-        if (sender is SweepAssistantWindow closed)
-        {
-            closed.Closed -= TaskbarCompanion_Closed;
-            if (closed.IsClosedByUser)
-            {
-                _taskbarCompanionDismissedByUser = true;
-            }
-            if (ReferenceEquals(_taskbarCompanion, closed))
-            {
-                _taskbarCompanion = null;
-            }
-        }
-    }
-
     /// <summary>
-    /// Acquires the taskbar companion for an active Update / Delete / Patch execution run,
-    /// reusing the live taskbar buddy without spawning a duplicate window.
+    /// Reveals and plays the page's high-FPS animation strictly in the ex-logo header slot
+    /// while a real Sweep / Delete / Patch execution action is running.
     /// </summary>
-    private SweepAssistantWindow? AcquireWorkAssistant(AssistantSceneMode mode, string? initialTarget = null)
+    private void StartHeaderActionAnimation(HeaderSceneMode mode)
     {
-        if (_isClosing || SuppressTaskbarCompanion)
-        {
-            return null;
-        }
-
-        if (_taskbarCompanion is { IsClosedByUser: false, IsLoaded: true } existing)
-        {
-            existing.SetBusyMode(mode, initialTarget);
-            if (existing.Visibility != Visibility.Visible)
-            {
-                existing.Show();
-                existing.ResumePlayback();
-            }
-            return existing;
-        }
-
-        if (_taskbarCompanionDismissedByUser)
-        {
-            return null;
-        }
-
-        EnsureTaskbarCompanion(forceShow: false);
-        if (_taskbarCompanion is { IsClosedByUser: false } created)
-        {
-            created.SetBusyMode(mode, initialTarget);
-            return created;
-        }
-
-        return null;
-    }
-
-    private void ReleaseWorkAssistant(SweepAssistantWindow? assistant)
-    {
-        if (assistant is null || assistant.IsClosedByUser || _isClosing)
+        if (_isClosing)
         {
             return;
         }
 
-        if (ReferenceEquals(assistant, _taskbarCompanion))
+        var (sheet, frames, cols, fps, loopStart, tooltipKey) = GetHeaderSceneSpec(mode);
+        var modeChanged = _loadedHeaderScene != mode;
+        _loadedHeaderScene = mode;
+        _isHeaderActionRunning = true;
+
+        if (modeChanged || HeaderActionSprite.FrameCount != frames)
         {
-            assistant.SetIdleMode(DeckToSceneMode(WorkspaceSwitcher.SelectedDeck));
+            HeaderActionSprite.LoadSheet(
+                sheet,
+                frameCount: frames,
+                fps: fps,
+                startFrame: loopStart,
+                staticFallbackFrame: loopStart,
+                columns: cols,
+                autoPlay: true,
+                loopStartFrame: loopStart);
         }
         else
         {
-            assistant.Close();
+            HeaderActionSprite.PlayFromLoopStart();
+        }
+
+        HeaderActionSprite.ToolTip = Text.Get(tooltipKey);
+        HeaderActionStage.Visibility = Visibility.Visible;
+
+        if (SystemParameters.ClientAreaAnimation)
+        {
+            HeaderActionStage.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(150))
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+            });
+        }
+        else
+        {
+            HeaderActionStage.BeginAnimation(OpacityProperty, null);
+            HeaderActionStage.Opacity = 1.0;
         }
     }
 
-    private void RefreshRooftopLocalization()
+    private void StopHeaderActionAnimation()
     {
-        Snowman2027Sprite.ToolTip = Text.Get(ActiveHeaderCompanion.TooltipKey);
-        SnowmanHideMenuItem.Header = Text.Get(ActiveHeaderCompanion.HideMenuKey);
-        ShowAssistantMenuItem.Header = Text.Get("ShowAssistantMenu");
-        ShowHeaderCompanionMenuItem.Header = Text.Get("ShowHeaderCompanionMenu");
-        _taskbarCompanion?.RefreshLocalization();
-        UpdateSnowmanSpeechForFrame(Snowman2027Sprite.CurrentFrame, forceTextRefresh: true);
+        _isHeaderActionRunning = false;
+        HeaderActionSprite.Pause();
+        HeaderActionStage.BeginAnimation(OpacityProperty, null);
+        HeaderActionStage.Opacity = 0.0;
+        HeaderActionStage.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Deterministic frame hook used only by headless UI verification captures.</summary>
+    internal void SetHeaderActionPreviewFrame(HeaderSceneMode? mode, int frameIndex = 0)
+    {
+        if (mode is null)
+        {
+            StopHeaderActionAnimation();
+            return;
+        }
+
+        var (sheet, frames, cols, fps, loopStart, tooltipKey) = GetHeaderSceneSpec(mode.Value);
+        _loadedHeaderScene = mode.Value;
+        _isHeaderActionRunning = true;
+        HeaderActionSprite.LoadSheet(
+            sheet,
+            frameCount: frames,
+            fps: fps,
+            startFrame: frameIndex,
+            staticFallbackFrame: frameIndex,
+            columns: cols,
+            autoPlay: false,
+            loopStartFrame: loopStart);
+        HeaderActionSprite.JumpToFrame(frameIndex);
+        HeaderActionSprite.ToolTip = Text.Get(tooltipKey);
+        HeaderActionStage.BeginAnimation(OpacityProperty, null);
+        HeaderActionStage.Opacity = 1.0;
+        HeaderActionStage.Visibility = Visibility.Visible;
     }
 
     private void WorkspaceSwitcher_SelectedDeckChanged(object? sender, EventArgs e)
@@ -225,13 +141,14 @@ public partial class MainWindow
             PreviewSweepButton.ToolTip = Text.Get("DeckPreviewFooter");
         }
 
+        if (_loadedHeaderScene is { } activeScene)
+        {
+            HeaderActionSprite.ToolTip = Text.Get(GetHeaderSceneSpec(activeScene).TooltipKey);
+        }
+
         RefreshDeleteLocalization();
         RefreshPatchLocalization();
         ApplyDeck();
-        if (_companionsInitialized)
-        {
-            RefreshRooftopLocalization();
-        }
     }
 
     private void ApplyDeck()
@@ -251,15 +168,9 @@ public partial class MainWindow
         PreviewActions.Visibility = DevelopmentPage.Visibility = DeckStatusText.Visibility = DevelopmentFooterText.Visibility =
             isPreview ? Visibility.Visible : Visibility.Collapsed;
 
-        // Window-scoped colors leave the taskbar broom companion and all other windows alone.
         WorkspacePalette.ApplyDeckResources(Resources, deck);
         UpdateDeleteModeVisuals();
         UpdatePatchModeVisuals();
-
-        if (_companionsInitialized && _taskbarCompanion is { IsClosedByUser: false, IsLoaded: true } companion && !_isBusy)
-        {
-            companion.SetIdleMode(DeckToSceneMode(deck));
-        }
 
         if (isPatch)
         {
@@ -269,158 +180,24 @@ public partial class MainWindow
 
     private void Window_StateChanged(object? sender, EventArgs e)
     {
-        if (!_companionsInitialized || _isClosing)
+        if (_isClosing)
         {
             return;
         }
 
         if (WindowState == WindowState.Minimized)
         {
-            Snowman2027Sprite.Pause();
-            if (_taskbarCompanion is { IsClosedByUser: false, IsLoaded: true } companion && !_isBusy)
-            {
-                companion.PausePlayback();
-                companion.Hide();
-            }
+            HeaderActionSprite.Pause();
         }
-        else
+        else if (_isHeaderActionRunning && HeaderActionStage.Visibility == Visibility.Visible)
         {
-            if (Snowman2027Stage.Visibility == Visibility.Visible)
-            {
-                Snowman2027Sprite.Resume();
-            }
-            if (_taskbarCompanion is { IsClosedByUser: false, IsLoaded: true } companion)
-            {
-                companion.Show();
-                companion.ResumePlayback();
-            }
+            HeaderActionSprite.Resume();
         }
     }
 
-    private void Snowman2027Sprite_FrameChanged(int frameIndex)
+    private void StopHeaderAnimations()
     {
-        UpdateSnowmanSpeechForFrame(frameIndex, forceTextRefresh: false);
-    }
-
-    private void UpdateSnowmanSpeechForFrame(int frameIndex, bool forceTextRefresh)
-    {
-        if (!ActiveHeaderCompanion.SupportsGreetingBubble || Snowman2027Stage.Visibility != Visibility.Visible)
-        {
-            SnowmanSpeechBubble.Opacity = 0;
-            return;
-        }
-
-        // Frames 17..27: waves hello; Frames 29..38: blows 3D ruby hearts; otherwise rests cozily.
-        var state = frameIndex is >= 17 and <= 27
-            ? 1
-            : frameIndex is >= 29 and <= 38
-                ? 2
-                : 0;
-
-        if (!forceTextRefresh && state == _lastSnowmanSpeechState)
-        {
-            return;
-        }
-
-        var stateChanged = state != _lastSnowmanSpeechState;
-        _lastSnowmanSpeechState = state;
-
-        if (state == 1)
-        {
-            SnowmanSpeechText.Text = Text.Get("SnowmanHello");
-            SnowmanSpeechText.Foreground = SnowmanHelloTextBrush;
-            SnowmanSpeechBubble.BorderBrush = SnowmanHelloBorderBrush;
-        }
-        else if (state == 2)
-        {
-            SnowmanSpeechText.Text = Text.Get("SnowmanKiss");
-            SnowmanSpeechText.Foreground = SnowmanKissTextBrush;
-            SnowmanSpeechBubble.BorderBrush = SnowmanKissBorderBrush;
-        }
-
-        if (!stateChanged)
-        {
-            return;
-        }
-
-        var targetOpacity = state == 0 ? 0.0 : 0.96;
-        if (SystemParameters.ClientAreaAnimation)
-        {
-            SnowmanSpeechBubble.BeginAnimation(OpacityProperty, new DoubleAnimation(targetOpacity, TimeSpan.FromMilliseconds(180))
-            {
-                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
-            });
-        }
-        else
-        {
-            SnowmanSpeechBubble.BeginAnimation(OpacityProperty, null);
-            SnowmanSpeechBubble.Opacity = targetOpacity;
-        }
-    }
-
-    private void Snowman2027Sprite_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ButtonState != MouseButtonState.Pressed)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        Snowman2027Sprite.JumpToFrame(17);
-        if (SystemParameters.ClientAreaAnimation)
-        {
-            PulseScale(SnowmanScale, from: 0.86);
-        }
-    }
-
-    private void SnowmanHideMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        Snowman2027Sprite.Pause();
-        Snowman2027Stage.Visibility = Visibility.Collapsed;
-        SnowmanSpeechBubble.BeginAnimation(OpacityProperty, null);
-        SnowmanSpeechBubble.Opacity = 0;
-        ShowHeaderCompanionMenuItem.Visibility = Visibility.Visible;
-    }
-
-    private void ShowHeaderCompanionMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        Snowman2027Stage.Visibility = Visibility.Visible;
-        ShowHeaderCompanionMenuItem.Visibility = Visibility.Collapsed;
-        Snowman2027Sprite.Resume();
-        Snowman2027Sprite.JumpToFrame(17);
-    }
-
-    private void ShowAssistantMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        EnsureTaskbarCompanion(forceShow: true);
-        _taskbarCompanion?.DockOnTaskbar();
-    }
-
-    private void StopRooftopAnimations()
-    {
-        if (!_companionsInitialized)
-        {
-            return;
-        }
-
-        Snowman2027Sprite.Pause();
-        Snowman2027Sprite.FrameChanged -= Snowman2027Sprite_FrameChanged;
-        if (_taskbarCompanion is { IsClosedByUser: false } companion)
-        {
-            companion.Closed -= TaskbarCompanion_Closed;
-            companion.Close();
-        }
-        _taskbarCompanion = null;
-    }
-
-    private static void PulseScale(ScaleTransform transform, double from)
-    {
-        var anim = new DoubleAnimation(from, 1.0, TimeSpan.FromMilliseconds(210))
-        {
-            EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.35 }
-        };
-        transform.BeginAnimation(ScaleTransform.ScaleXProperty, anim);
-        transform.BeginAnimation(ScaleTransform.ScaleYProperty, anim);
+        StopHeaderActionAnimation();
     }
 
     private void AnimateDeckSwipe()

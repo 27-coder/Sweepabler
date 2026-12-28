@@ -353,10 +353,9 @@ public partial class MainWindow
         if (normalApps.Count > 0)
         {
             var cancellationToken = StartWorkForDeck(Text.Get("DeleteRemovingStatus"));
-            SweepAssistantWindow? assistant = null;
             try
             {
-                assistant = AcquireWorkAssistant(AssistantSceneMode.KickApps);
+                StartHeaderActionAnimation(HeaderSceneMode.KickApps);
 
                 var removedCount = 0;
                 var failedCount = 0;
@@ -365,7 +364,6 @@ public partial class MainWindow
                 foreach (var app in normalApps)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    SetAssistantState(assistant, working: true, target: app.DisplayName, message: app.DisplayName);
 
                     if (!await TryCloseBlockingAppProcessesAsync(app.Plan, app, cancellationToken))
                     {
@@ -378,7 +376,6 @@ public partial class MainWindow
                         if (_isClosing) return;
                         app.Status = message;
                         DeleteStatusText.Text = $"{app.DisplayName}: {message}";
-                        SetAssistantMessage(assistant, DeleteStatusText.Text);
                     });
 
                     var outcome = await _appRemovalExecutor.UninstallAsync(app.Plan, progress, cancellationToken);
@@ -415,14 +412,6 @@ public partial class MainWindow
                     ? Text.Get("DoneWithIssues")
                     : string.Format(Text.Get("DeleteAppsDone"), removedCount);
                 DeleteFooterText.Text = string.Format(Text.Get("DeleteAppsSummary"), removedCount, failedCount, skippedCount);
-
-                if (failedCount > 0)
-                {
-                    SetAssistantFailure(assistant);
-                }
-
-                SetAssistantTarget(assistant, Text.Get(hasIssues ? "AssistantDoneWithIssues" : "AssistantDone"));
-                SetAssistantMessage(assistant, DeleteFooterText.Text);
             }
             catch (OperationCanceledException) when (_isClosing)
             {
@@ -433,8 +422,7 @@ public partial class MainWindow
             }
             finally
             {
-                ReleaseWorkAssistant(assistant);
-
+                StopHeaderActionAnimation();
                 EndWork();
                 UpdateDeleteEmptyHint();
             }
@@ -522,10 +510,9 @@ public partial class MainWindow
         var cancellationToken = StartWorkForDeck(Text.Get("DeleteRemovingStatus"));
         var cleaned = false;
         var scheduledReboot = false;
-        SweepAssistantWindow? assistant = null;
         try
         {
-            assistant = AcquireWorkAssistant(AssistantSceneMode.KickApps, app.DisplayName);
+            StartHeaderActionAnimation(HeaderSceneMode.KickApps);
             if (!await TryCloseBlockingAppProcessesAsync(app.Plan, app, cancellationToken))
             {
                 return;
@@ -590,7 +577,7 @@ public partial class MainWindow
         }
         finally
         {
-            ReleaseWorkAssistant(assistant);
+            StopHeaderActionAnimation();
             EndWork();
             UpdateDeleteEmptyHint();
         }
@@ -653,10 +640,9 @@ public partial class MainWindow
 
         var permanent = dialog.PermanentDeleteRequested;
         var cleanToken = StartWorkForDeck(Text.Get("DeleteCleaningFilesStatus"));
-        SweepAssistantWindow? assistant = null;
         try
         {
-            assistant = AcquireWorkAssistant(AssistantSceneMode.KickApps, label);
+            StartHeaderActionAnimation(HeaderSceneMode.KickApps);
             var cleanedCount = 0;
             var failedCount = 0;
             var rebootCount = 0;
@@ -730,7 +716,7 @@ public partial class MainWindow
         }
         finally
         {
-            ReleaseWorkAssistant(assistant);
+            StopHeaderActionAnimation();
             EndWork();
         }
     }
@@ -754,10 +740,9 @@ public partial class MainWindow
 
         var permanent = review.PermanentDeleteRequested;
         var cancellationToken = StartWorkForDeck(Text.Get("DeleteCleaningFilesStatus"));
-        SweepAssistantWindow? assistant = null;
         try
         {
-            assistant = AcquireWorkAssistant(AssistantSceneMode.KickApps, selected[0].FileName);
+            StartHeaderActionAnimation(HeaderSceneMode.KickApps);
             var deletedCount = 0;
             var failedCount = 0;
             var rebootCount = 0;
@@ -767,7 +752,6 @@ public partial class MainWindow
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 DeleteFooterText.Text = file.FileName;
-                SetAssistantState(assistant, working: true, target: file.FileName, message: file.FileName);
 
                 var result = await DeleteTargetWithEscalationAsync(
                     displayName: file.FileName,
@@ -835,7 +819,7 @@ public partial class MainWindow
         }
         finally
         {
-            ReleaseWorkAssistant(assistant);
+            StopHeaderActionAnimation();
             EndWork();
             UpdateDeleteEmptyHint();
         }
@@ -1261,29 +1245,4 @@ public partial class MainWindow
         DeleteFooterText.Text = exception.Message;
     }
 
-    private static void SetAssistantState(SweepAssistantWindow? assistant, bool working, string target, string message)
-    {
-        if (assistant is null || assistant.IsClosedByUser) return;
-        if (working) assistant.SetWorkingState();
-        assistant.SetTarget(target);
-        assistant.SetMessage(message);
-    }
-
-    private static void SetAssistantTarget(SweepAssistantWindow? assistant, string target)
-    {
-        if (assistant is null || assistant.IsClosedByUser) return;
-        assistant.SetTarget(target);
-    }
-
-    private static void SetAssistantMessage(SweepAssistantWindow? assistant, string message)
-    {
-        if (assistant is null || assistant.IsClosedByUser) return;
-        assistant.SetMessage(message);
-    }
-
-    private static void SetAssistantFailure(SweepAssistantWindow? assistant)
-    {
-        if (assistant is null || assistant.IsClosedByUser) return;
-        assistant.SetFailureState();
-    }
 }

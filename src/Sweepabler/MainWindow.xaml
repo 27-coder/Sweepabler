@@ -203,33 +203,6 @@
             </Image.Effect>
         </Image>
 
-        <!-- Greeting pill popping softly beside the ex-logo header companion (2027 Kardan Adam) -->
-        <Border x:Name="SnowmanSpeechBubble"
-                Panel.ZIndex="12"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Top"
-                Margin="60,16,0,0"
-                Padding="7,2.5"
-                CornerRadius="9"
-                Background="#F0141A24"
-                BorderBrush="#B0E8C252"
-                BorderThickness="1"
-                Opacity="0"
-                IsHitTestVisible="False">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="7"
-                                  Direction="270"
-                                  Opacity="0.42"
-                                  ShadowDepth="1.5"
-                                  Color="#000000" />
-            </Border.Effect>
-            <TextBlock x:Name="SnowmanSpeechText"
-                       FontSize="9.5"
-                       FontWeight="SemiBold"
-                       Foreground="#FFF7E3A3"
-                       Text="Selam! 2027" />
-        </Border>
-
         <Border x:Name="RootShell"
                 Panel.ZIndex="1"
                 Height="340"
@@ -248,79 +221,79 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid x:Name="HeaderRow" Height="44">
+            <Grid x:Name="HeaderRow" Height="52">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="100" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="38" />
+                    <ColumnDefinition Width="100" />
                 </Grid.ColumnDefinitions>
-                <Grid Background="Transparent" Margin="0,0,14,0"
-                      MouseLeftButtonDown="Header_MouseLeftButtonDown">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
 
-                    <!-- Modular ex-logo header companion slot (2027 Kardan Adam now; future post-2027 tail-chasing cat drops right here!) -->
-                    <Grid x:Name="Snowman2027Stage"
-                          Grid.Column="0"
-                          Width="54"
-                          Height="46"
-                          Margin="-4,-1,10,-1"
-                          VerticalAlignment="Center"
-                          RenderTransformOrigin="0.5,0.88">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="SnowmanScale" ScaleX="1" ScaleY="1" />
-                        </Grid.RenderTransform>
-                        <Grid.Effect>
-                            <DropShadowEffect BlurRadius="6"
-                                              Direction="270"
-                                              Opacity="0.34"
-                                              ShadowDepth="1.5"
-                                              Color="#000000" />
-                        </Grid.Effect>
-                        <controls:SpriteSheetImage x:Name="Snowman2027Sprite"
-                                                   Width="54"
-                                                   Height="46"
-                                                   Cursor="Hand"
-                                                   MouseLeftButtonDown="Snowman2027Sprite_MouseLeftButtonDown">
-                            <controls:SpriteSheetImage.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem x:Name="SnowmanHideMenuItem"
-                                              Click="SnowmanHideMenuItem_Click" />
-                                </ContextMenu>
-                            </controls:SpriteSheetImage.ContextMenu>
-                        </controls:SpriteSheetImage>
-                    </Grid>
+                <Border Grid.Column="0"
+                        Grid.ColumnSpan="3"
+                        Background="Transparent"
+                        Margin="0,0,42,0"
+                        MouseLeftButtonDown="Header_MouseLeftButtonDown" />
 
-                    <StackPanel x:Name="HeaderText" Grid.Column="1" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock x:Name="AppNameText" Text="Süpürücü" FontSize="20"
-                                       FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
-                            <TextBlock x:Name="ModeTitleText" FontSize="12" FontWeight="SemiBold"
-                                       VerticalAlignment="Bottom" Margin="9,0,0,3"
-                                       Foreground="{DynamicResource AccentForegroundBrush}" />
-                        </StackPanel>
-                        <Grid Margin="0,1,0,0">
-                            <TextBlock x:Name="StatusText" Text="Hazır." FontSize="11"
-                                       Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="DeleteStatusText" FontSize="11"
-                                       Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
-                                       Visibility="Collapsed" />
-                            <TextBlock x:Name="PatchStatusText" FontSize="11"
-                                       Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
-                                       Visibility="Collapsed" />
-                            <TextBlock x:Name="DeckStatusText" FontSize="11"
-                                       Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
-                                       Visibility="Collapsed" />
-                        </Grid>
-                    </StackPanel>
+                <!-- Ex-logo action animation stage: hidden at startup/idle/scans; plays high-FPS scene while an action runs -->
+                <Grid x:Name="HeaderActionStage"
+                      Grid.Column="0"
+                      Width="102"
+                      Height="56"
+                      Margin="-6,0,4,-4"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Center"
+                      Visibility="Collapsed"
+                      Opacity="0"
+                      IsHitTestVisible="False">
+                    <Grid.Effect>
+                        <DropShadowEffect BlurRadius="6"
+                                          Direction="270"
+                                          Opacity="0.34"
+                                          ShadowDepth="1.5"
+                                          Color="#000000" />
+                    </Grid.Effect>
+                    <controls:SpriteSheetImage x:Name="HeaderActionSprite"
+                                               Width="102"
+                                               Height="56" />
                 </Grid>
-                <controls:DeckSwitcher x:Name="WorkspaceSwitcher" Grid.Column="1"
+
+                <StackPanel x:Name="HeaderText"
+                            Grid.Column="1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            IsHitTestVisible="False">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <TextBlock x:Name="AppNameText" Text="Süpürücü" FontSize="19"
+                                   FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
+                        <TextBlock x:Name="ModeTitleText" FontSize="11.5" FontWeight="SemiBold"
+                                   VerticalAlignment="Bottom" Margin="7,0,0,2.5"
+                                   Foreground="{DynamicResource AccentForegroundBrush}" />
+                    </StackPanel>
+                    <Grid Margin="0,1,0,0" HorizontalAlignment="Center" MaxWidth="200">
+                        <TextBlock x:Name="StatusText" Text="Hazır." FontSize="10.5"
+                                   TextAlignment="Center" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="DeleteStatusText" FontSize="10.5"
+                                   TextAlignment="Center" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
+                                   Visibility="Collapsed" />
+                        <TextBlock x:Name="PatchStatusText" FontSize="10.5"
+                                   TextAlignment="Center" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
+                                   Visibility="Collapsed" />
+                        <TextBlock x:Name="DeckStatusText" FontSize="10.5"
+                                   TextAlignment="Center" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
+                                   Visibility="Collapsed" />
+                    </Grid>
+                </StackPanel>
+
+                <controls:DeckSwitcher x:Name="WorkspaceSwitcher" Grid.Column="2"
                                        HorizontalAlignment="Right" VerticalAlignment="Center"
                                        SelectedDeckChanged="WorkspaceSwitcher_SelectedDeckChanged" />
             </Grid>
 
-            <Grid x:Name="UpdateActions" Grid.Row="1" Margin="0,12,0,10">
+            <Grid x:Name="UpdateActions" Grid.Row="1" Margin="0,8,0,8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="10" />
@@ -338,7 +311,7 @@
                         IsEnabled="False" />
             </Grid>
 
-            <Grid x:Name="DeleteActions" Grid.Row="1" Margin="0,12,0,10" Visibility="Collapsed">
+            <Grid x:Name="DeleteActions" Grid.Row="1" Margin="0,8,0,8" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="10" />
@@ -355,7 +328,7 @@
                         IsEnabled="False" />
             </Grid>
 
-            <Grid x:Name="PatchActions" Grid.Row="1" Margin="0,12,0,10" Visibility="Collapsed">
+            <Grid x:Name="PatchActions" Grid.Row="1" Margin="0,8,0,8" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="10" />
@@ -372,7 +345,7 @@
                         IsEnabled="False" />
             </Grid>
 
-            <Grid x:Name="PreviewActions" Grid.Row="1" Margin="0,12,0,10" Visibility="Collapsed">
+            <Grid x:Name="PreviewActions" Grid.Row="1" Margin="0,8,0,8" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="10" />
@@ -1075,28 +1048,25 @@
             <Grid x:Name="FooterRow" Grid.Row="3" Margin="0,8,0,0">
                 <Grid.RowDefinitions><RowDefinition Height="16"/><RowDefinition Height="3"/><RowDefinition Height="26"/></Grid.RowDefinitions>
                 <TextBlock x:Name="FooterText" FontSize="10" Foreground="{DynamicResource MutedBrush}"
-                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                           TextAlignment="Center" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
                     <TextBlock.ContextMenu>
                         <ContextMenu>
                             <MenuItem x:Name="LanguageMenuItem" Click="LanguageMenuItem_Click"/>
-                            <Separator/>
-                            <MenuItem x:Name="ShowAssistantMenuItem" Click="ShowAssistantMenuItem_Click"/>
-                            <MenuItem x:Name="ShowHeaderCompanionMenuItem" Click="ShowHeaderCompanionMenuItem_Click" Visibility="Collapsed"/>
                             <Separator/>
                             <MenuItem x:Name="ResetBlocksMenuItem" Click="ResetBlocksMenuItem_Click"/>
                         </ContextMenu>
                     </TextBlock.ContextMenu>
                 </TextBlock>
                 <TextBlock x:Name="DeleteFooterText" FontSize="10"
-                           Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
+                           Foreground="{DynamicResource MutedBrush}" TextAlignment="Center" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Visibility="Collapsed"
                            ContextMenu="{Binding ContextMenu, ElementName=FooterText}" />
                 <TextBlock x:Name="PatchFooterText" FontSize="10"
-                           Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
+                           Foreground="{DynamicResource MutedBrush}" TextAlignment="Center" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Visibility="Collapsed"
                            ContextMenu="{Binding ContextMenu, ElementName=FooterText}" />
                 <TextBlock x:Name="DevelopmentFooterText" FontSize="10"
-                           Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
+                           Foreground="{DynamicResource MutedBrush}" TextAlignment="Center" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Visibility="Collapsed"
                            ContextMenu="{Binding ContextMenu, ElementName=FooterText}" />
                 <Grid Grid.Row="2">

@@ -335,11 +335,10 @@ public partial class MainWindow
         var restartExplorer = review.RestartExplorerRequested;
         var sessionId = Guid.NewGuid().ToString("N");
         var cancellationToken = StartWorkForPatch(Text.Get("PatchApplyingStatus"));
-        SweepAssistantWindow? assistant = null;
 
         try
         {
-            assistant = AcquireWorkAssistant(AssistantSceneMode.FightWindow);
+            StartHeaderActionAnimation(HeaderSceneMode.FightWindow);
 
             var appliedCount = 0;
             var failedCount = 0;
@@ -347,14 +346,12 @@ public partial class MainWindow
             foreach (var ctrl in selected)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                SetAssistantState(assistant, working: true, target: ctrl.Title, message: ctrl.Title);
 
                 var progress = new Progress<string>(message =>
                 {
                     if (_isClosing) return;
                     ctrl.Status = message;
                     PatchStatusText.Text = $"{ctrl.Title}: {message}";
-                    SetAssistantMessage(assistant, PatchStatusText.Text);
                 });
 
                 var outcome = await _patchExecutor.ApplyControlAsync(ctrl.Spec, sessionId, progress, cancellationToken);
@@ -389,10 +386,6 @@ public partial class MainWindow
                 ? Text.Get("DoneWithIssues")
                 : string.Format(Text.Get("PatchControlsAppliedDone"), appliedCount);
             PatchFooterText.Text = string.Format(Text.Get("PatchControlsSummary"), appliedCount, failedCount);
-
-            if (hasIssues) SetAssistantFailure(assistant);
-            SetAssistantTarget(assistant, Text.Get(hasIssues ? "AssistantDoneWithIssues" : "AssistantDone"));
-            SetAssistantMessage(assistant, PatchFooterText.Text);
         }
         catch (OperationCanceledException) when (_isClosing)
         {
@@ -403,7 +396,7 @@ public partial class MainWindow
         }
         finally
         {
-            ReleaseWorkAssistant(assistant);
+            StopHeaderActionAnimation();
             EndWork();
             UpdatePatchEmptyHint();
         }
@@ -423,11 +416,10 @@ public partial class MainWindow
         var deprovision = review.DeprovisionRequested;
         var sessionId = Guid.NewGuid().ToString("N");
         var cancellationToken = StartWorkForPatch(Text.Get("DeleteRemovingStatus"));
-        SweepAssistantWindow? assistant = null;
 
         try
         {
-            assistant = AcquireWorkAssistant(AssistantSceneMode.FightWindow);
+            StartHeaderActionAnimation(HeaderSceneMode.FightWindow);
 
             var removedCount = 0;
             var failedCount = 0;
@@ -436,7 +428,6 @@ public partial class MainWindow
             foreach (var app in selected)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                SetAssistantState(assistant, working: true, target: app.DisplayName, message: app.DisplayName);
 
                 if (!await TryCloseBlockingPatchAppAsync(app, cancellationToken))
                 {
@@ -449,7 +440,6 @@ public partial class MainWindow
                     if (_isClosing) return;
                     app.Status = message;
                     PatchStatusText.Text = $"{app.DisplayName}: {message}";
-                    SetAssistantMessage(assistant, PatchStatusText.Text);
                 });
 
                 var outcome = await _patchExecutor.RemoveAppAsync(app.Detected, deprovision, sessionId, progress, cancellationToken);
@@ -476,10 +466,6 @@ public partial class MainWindow
                 ? Text.Get("DoneWithIssues")
                 : string.Format(Text.Get("DeleteAppsDone"), removedCount);
             PatchFooterText.Text = string.Format(Text.Get("DeleteAppsSummary"), removedCount, failedCount, skippedCount);
-
-            if (failedCount > 0) SetAssistantFailure(assistant);
-            SetAssistantTarget(assistant, Text.Get(hasIssues ? "AssistantDoneWithIssues" : "AssistantDone"));
-            SetAssistantMessage(assistant, PatchFooterText.Text);
         }
         catch (OperationCanceledException) when (_isClosing)
         {
@@ -490,7 +476,7 @@ public partial class MainWindow
         }
         finally
         {
-            ReleaseWorkAssistant(assistant);
+            StopHeaderActionAnimation();
             EndWork();
             UpdatePatchEmptyHint();
         }
@@ -503,23 +489,20 @@ public partial class MainWindow
 
         var restartExplorer = review.RestartExplorerRequested;
         var cancellationToken = StartWorkForPatch(Text.Get("PatchRevertingStatus"));
-        SweepAssistantWindow? assistant = null;
 
         try
         {
-            assistant = AcquireWorkAssistant(AssistantSceneMode.FightWindow, Text.Get("PatchRevertingStatus"));
+            StartHeaderActionAnimation(HeaderSceneMode.FightWindow);
             var revertedCount = 0;
             var failedCount = 0;
 
             foreach (var record in records)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                SetAssistantState(assistant, working: true, target: record.TargetName, message: record.TargetName);
                 var progress = new Progress<string>(message =>
                 {
                     if (_isClosing) return;
                     PatchFooterText.Text = $"{record.TargetName}: {message}";
-                    SetAssistantMessage(assistant, PatchFooterText.Text);
                 });
 
                 var outcome = await _patchExecutor.RevertRecordAsync(record, progress, cancellationToken);
@@ -556,7 +539,7 @@ public partial class MainWindow
         }
         finally
         {
-            ReleaseWorkAssistant(assistant);
+            StopHeaderActionAnimation();
             EndWork();
             UpdatePatchEmptyHint();
         }

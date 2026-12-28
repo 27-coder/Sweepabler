@@ -5,7 +5,7 @@
 <p align="center"><a href="https://github.com/27-coder/Sweepabler/releases/latest"><strong>↓ Windows x64 sürümünü indir</strong></a></p>
 <p align="center">Türkçe · <a href="README.md">English</a> · Ücretsiz ve açık kaynak</p>
 
-<p align="center"><img src="docs/media/update-tr.png" width="430" alt="Süpürücü Güncelle ekranı: gerçek uygulama simgeleri, karlı pencere üstü ve 2027 Kardan Adam"></p>
+<p align="center"><img src="docs/media/update-tr.png" width="430" alt="Süpürücü Güncelle ekranı: gerçek uygulama simgeleri, ortalanmış başlık ve karlı pencere üstü"></p>
 
 Süpürücü, eski uygulamaları bulur ve seçtiklerini günceller. İngilizce adı **Sweepable’r**, Able’r ailesinin ilk ürünü.
 
@@ -19,7 +19,7 @@ Süpürücü, eski uygulamaları bulur ve seçtiklerini günceller. İngilizce a
 
 ## 18 saniyede arayüz
 
-<p align="center"><img src="docs/media/interface-demo.gif" width="640" alt="Sweepable’r arayüz demosu: Güncelle, Sil, Yama ve Yedekle sayfaları ile görev çubuğunda oturan Süpürge Adam"></p>
+<p align="center"><img src="docs/media/interface-demo.gif" width="430" alt="Sweepable’r arayüz demosu: Güncelle, Sil, Yama ve Yedekle sayfaları ile başlık içi Süpürge Adam işlem animasyonları"></p>
 
 Ekran görüntüleri ve demo, kurulu uygulamalar ve Windows yama kontrolleri salt okunur taranarak gerçek arayüzden hazırlandı; hiçbir güncelleme, kaldırma veya yama uygulanmadı. **Yedekle geliştirme önizlemesidir**; işlem düğmeleri henüz etkin değildir. Demo İngilizce arayüzü gösterir.
 
@@ -34,7 +34,7 @@ Ekran görüntüleri ve demo, kurulu uygulamalar ve Windows yama kontrolleri sal
 - İndirilen yükleyicileri kontrol eder ve güncelleme/temizlik geçmişini bilgisayarında saklar.
 - **Süpürücü’yü süpür** düğmesiyle bu depodan kendini günceller.
 
-Türkçe ve İngilizce kullanılabilir. Görev çubuğunun hemen üstünde oturan 3D Süpürge Adam her sayfayla sahne değiştirir (Güncelle'de süpürür, Sil'de yaramaz uygulamaları pencereden dışarı atar, Yama'da pencereyle uzun bir boks maçı yapar, Yedekle'de kalkanıyla sarı klasörleri kasaya kilitleyip korur) — istediğin zaman taşıyabilir, boyutlandırabilir veya kapatabilirsin.
+Türkçe ve İngilizce kullanılabilir. Bekleme ve tarama sırasında başlık sade ve ortalanmış kalır; gerçek bir güncelleme, silme veya yama işlemi başladığında sol üst başlık yuvasında o sayfaya özel yüksek FPS 3D Süpürge Adam animasyonu oynar (Güncelle'de süpürür, Sil'de kavgaya gelen farklı şekilli uygulamaları pencereden dışarı tekmeler, Yama'da pencereyle uzun bir boks maçı yapar, Yedekle'de kalkanıyla sarı klasörleri kasaya korur).
 
 Sağ üstteki küçük kırmızı gardıroba tıklayarak **Güncelle → Sil → Yama → Yedekle** alanları arasında geçiş yapabilirsin. Güncelle mevcut güncelleme araçlarını korur, Sil kurulu uygulamaları ve en büyük dosyaları inceleyip kaldırmanı sağlar, Yama ise Windows telemetrisini, bloat uygulamalarını ve gizli sistem kontrollerini yedekleyip geri alınabilir biçimde düzenler. Yedekle alanı şimdilik planlanan özellikleri gösterir; işlem düğmeleri etkin değildir.
 

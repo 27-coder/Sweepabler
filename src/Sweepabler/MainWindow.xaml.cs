@@ -59,7 +59,6 @@ public partial class MainWindow : Window
         AppPaths.EnsureCreated();
         SystemThemeService.Apply(System.Windows.Application.Current.Resources);
         ApplyLocalization();
-        InitializeRooftopAnimations();
         PlayLaunchFinished();
         _ = CleanupLocalDataAsync();
     }
@@ -287,10 +286,9 @@ public partial class MainWindow : Window
         }
 
         var cancellationToken = StartWork(Text.Get("Sweeping"));
-        SweepAssistantWindow? assistant = null;
         try
         {
-            assistant = AcquireWorkAssistant(AssistantSceneMode.Sweep);
+            StartHeaderActionAnimation(HeaderSceneMode.Sweep);
 
             var removedShortcuts = 0;
             var updatedCount = 0;
@@ -320,8 +318,6 @@ public partial class MainWindow : Window
                     FooterText.Text = prepared.Error;
                     continue;
                 }
-                SetAssistantWorking();
-                SetAssistantTarget(candidate.Name);
 
                 var blockingProcesses = RunningAppGuard.FindBlockingProcesses(candidate);
                 if (blockingProcesses.Count > 0)
@@ -339,7 +335,6 @@ public partial class MainWindow : Window
                         candidate.Status = string.Format(Text.Get("AppOpenStatus"), blockingName);
                         candidate.IsSelected = false;
                         FooterText.Text = string.Format(Text.Get("AppOpenFooter"), candidate.Name);
-                        SetAssistantMessage(candidate.Status);
                         skippedCount++;
                         continue;
                     }
@@ -359,14 +354,12 @@ public partial class MainWindow : Window
                         candidate.Status = string.Format(Text.Get("AppOpenStatus"), blockingName);
                         candidate.IsSelected = false;
                         FooterText.Text = string.Format(Text.Get("AppOpenFooter"), candidate.Name);
-                        SetAssistantMessage(candidate.Status);
                         skippedCount++;
                         continue;
                     }
 
                     candidate.Status = string.Format(Text.Get("ClosingApp"), candidate.Name);
                     SetStatus(candidate.Status);
-                    SetAssistantMessage(candidate.Status);
 
                     // TryForceCloseAsync disposes the processes either way.
                     var closed = await RunningAppGuard.TryForceCloseAsync(blockingProcesses, cancellationToken);
@@ -375,7 +368,6 @@ public partial class MainWindow : Window
                         candidate.Status = string.Format(Text.Get("AppOpenStatus"), blockingName);
                         candidate.IsSelected = false;
                         FooterText.Text = string.Format(Text.Get("AppCloseFailed"), candidate.Name);
-                        SetAssistantMessage(FooterText.Text);
                         skippedCount++;
                         continue;
                     }
@@ -386,7 +378,6 @@ public partial class MainWindow : Window
                 {
                     candidate.Status = message;
                     SetStatus($"{candidate.Name}: {message}");
-                    SetAssistantMessage($"{candidate.Name}: {message}");
                 });
 
                 var desktopSnapshot = DesktopShortcutCleanupService.Snapshot();
@@ -412,7 +403,6 @@ public partial class MainWindow : Window
                 if (packageManagerBacked || !exitSucceeded)
                 {
                     candidate.Status = Text.Get("VerifyingInstalled");
-                    SetAssistantMessage($"{candidate.Name}: {candidate.Status}");
                     installedVersionVerified = await IsNowCurrentAsync(candidate, cancellationToken);
                 }
 
@@ -462,7 +452,6 @@ public partial class MainWindow : Window
                     {
                         trustWarningCount++;
                         FooterText.Text = string.Format(Text.Get("UpdatedUnverified"), candidate.Name, record.TrustWarning);
-                        SetAssistantMessage(FooterText.Text);
                     }
                 }
                 else
@@ -476,10 +465,6 @@ public partial class MainWindow : Window
                         candidate.IsSelected = false;
                         candidate.UpdateAvailable = false;
                         FooterText.Text = string.Format(Text.Get("BlockedAfterFailuresFooter"), candidate.Name);
-                        SetAssistantFailure();
-                        SetAssistantTarget(Text.Get("AssistantBlockedCry"));
-                        SetAssistantMessage(FooterText.Text);
-                        await Task.Delay(5000, cancellationToken);
                     }
                     else
                     {
@@ -501,13 +486,6 @@ public partial class MainWindow : Window
                 FooterText.Text += " " + string.Format(Text.Get("SweepSummaryShortcuts"), removedShortcuts);
             }
 
-            if (failedCount > 0)
-            {
-                SetAssistantFailure();
-            }
-
-            SetAssistantTarget(Text.Get(hasIssues ? "AssistantDoneWithIssues" : "AssistantDone"));
-            SetAssistantMessage(FooterText.Text);
             _ = CleanupLocalDataAsync();
         }
         catch (OperationCanceledException) when (_isClosing)
@@ -519,49 +497,8 @@ public partial class MainWindow : Window
         }
         finally
         {
-            ReleaseWorkAssistant(assistant);
-
+            StopHeaderActionAnimation();
             EndWork();
-        }
-
-        void SetAssistantTarget(string value)
-        {
-            if (assistant is null || assistant.IsClosedByUser)
-            {
-                return;
-            }
-
-            assistant.SetTarget(value);
-        }
-
-        void SetAssistantWorking()
-        {
-            if (assistant is null || assistant.IsClosedByUser)
-            {
-                return;
-            }
-
-            assistant.SetWorkingState();
-        }
-
-        void SetAssistantFailure()
-        {
-            if (assistant is null || assistant.IsClosedByUser)
-            {
-                return;
-            }
-
-            assistant.SetFailureState();
-        }
-
-        void SetAssistantMessage(string value)
-        {
-            if (assistant is null || assistant.IsClosedByUser)
-            {
-                return;
-            }
-
-            assistant.SetMessage(value);
         }
     }
 
@@ -905,15 +842,11 @@ public partial class MainWindow : Window
         if (_isBusy || _isClosing) return;
         var cancellationToken = StartWork(Text.Get("SelfChecking"));
         var restart = false;
-        var assistant = AcquireWorkAssistant(AssistantSceneMode.Sweep, Text.AppName);
+        StartHeaderActionAnimation(HeaderSceneMode.Sweep);
         try
         {
             var update = await new SelfMaintenanceService(_httpClient).PrepareUpdateAsync(App.Settings.UpdateRepository,
-                new Progress<string>(message =>
-                {
-                    SetStatus(message);
-                    assistant?.SetMessage(message);
-                }), cancellationToken);
+                new Progress<string>(SetStatus), cancellationToken);
             if (update is null)
             {
                 SetSelfUpdateAvailable(false);
@@ -931,7 +864,7 @@ public partial class MainWindow : Window
         catch (Exception exception) { LogAndShow(Text.Get("Error"), exception); }
         finally
         {
-            ReleaseWorkAssistant(assistant);
+            StopHeaderActionAnimation();
             EndWork();
         }
         if (restart) Close();
@@ -1067,7 +1000,7 @@ public partial class MainWindow : Window
 
     private void Window_Closed(object? sender, EventArgs e)
     {
-        StopRooftopAnimations();
+        StopHeaderAnimations();
         _workCts?.Dispose();
         _workCts = null;
         _appCts.Dispose();
