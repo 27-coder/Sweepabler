@@ -1,7 +1,10 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Microsoft.Win32;
 using ProperAppUpdater.Services;
 
 namespace ProperAppUpdater;
@@ -15,33 +18,40 @@ public enum AssistantSceneMode
 }
 
 /// <summary>
-/// Borderless transparent companion window docked flush onto the Windows taskbar
-/// (SystemParameters.WorkArea.Bottom) so Süpürge Adam sits directly on top of the taskbar
-/// and switches animations live with the active workspace page.
+/// Borderless transparent companion window docked pixel-flush onto the Windows taskbar
+/// (exact DPI-aware MonitorFromWindow rcWork.Bottom). Sits calmly in an idle standby pose
+/// while browsing or scanning, and starts high-FPS (24-26 fps) animations strictly when
+/// a real Sweep / Delete / Patch action runs.
 /// </summary>
 public partial class SweepAssistantWindow : Window
 {
-    private const double MinScale = 0.30;
-    private const double MaxScale = 0.48;
-    private const double DefaultScale = 0.34;
-    private const double FrameAspect = 520.0 / 272.0;
-    private const double ActiveBadgeExtraHeight = 24.0;
-    private static readonly string ScalePath = Path.Combine(AppPaths.DataRoot, "assistant-scale.txt");
+    private const double MinWidthDip = 188.0;
+    private const double MaxWidthDip = 368.0;
+    private const double SmallWidthDip = 204.0;
+    private const double MediumWidthDip = 264.0;
+    private const double LargeWidthDip = 340.0;
+    private const double FrameAspect = 400.0 / 220.0;
+    private const double ActiveBadgeExtraHeight = 26.0;
+    // Slight 1-DIP sink merges the bristle/sill bottom edge cleanly onto the 1px taskbar border line
+    private const double TaskbarContactOverlapDip = 1.0;
+
+    private static readonly string ScalePath = Path.Combine(AppPaths.DataRoot, "assistant-width.txt");
 
     private bool _closedByUser;
     private bool _failedState;
-    private bool _showActiveBadge;
+    private bool _isActionRunning;
     private bool _dockedToTaskbar = true;
-    private double _scale = DefaultScale;
+    private double _sceneWidthDip = MediumWidthDip;
     private AssistantSceneMode? _loadedSceneMode;
 
     public SweepAssistantWindow(AssistantSceneMode mode = AssistantSceneMode.Sweep)
     {
         InitializeComponent();
         RefreshLocalization();
-        _scale = LoadScale();
-        ApplyScale(_scale, save: false, preserveAnchor: false);
-        SetSceneMode(mode);
+        _sceneWidthDip = LoadSavedWidth();
+        ApplyWidth(_sceneWidthDip, save: false, preserveAnchor: false);
+        SetIdleMode(mode);
+        SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
     }
 
     public bool IsClosedByUser => _closedByUser;
@@ -55,44 +65,59 @@ public partial class SweepAssistantWindow : Window
         UpdateSceneTooltip();
     }
 
-    public void SetSceneMode(AssistantSceneMode mode)
+    public void SetSceneMode(AssistantSceneMode mode, bool playAnimation)
     {
-        if (_loadedSceneMode == mode && !_failedState)
+        var (sheet, frames, cols, fps, idleFrame, loopStart) = GetSceneSpec(mode);
+        var modeChanged = _loadedSceneMode != mode;
+        _loadedSceneMode = mode;
+
+        if (modeChanged || SceneSprite.FrameCount != frames)
         {
-            UpdateSceneTooltip();
-            return;
+            SceneSprite.LoadSheet(
+                sheet,
+                frameCount: frames,
+                fps: fps,
+                startFrame: playAnimation ? loopStart : idleFrame,
+                staticFallbackFrame: idleFrame,
+                columns: cols,
+                autoPlay: playAnimation,
+                loopStartFrame: loopStart);
+        }
+        else if (playAnimation)
+        {
+            SceneSprite.PlayFromLoopStart();
+        }
+        else
+        {
+            SceneSprite.PauseAt(idleFrame);
         }
 
-        _loadedSceneMode = mode;
-        var (sheet, frames, fps, staticFrame) = mode switch
-        {
-            AssistantSceneMode.KickApps => ("Assets/animations/page2_kick.png", 38, 13.5, 22),
-            AssistantSceneMode.FightWindow => ("Assets/animations/page3_fight.png", 60, 13.5, 47),
-            AssistantSceneMode.Backup => ("Assets/animations/page4_backup.png", 38, 12.5, 32),
-            _ => ("Assets/animations/page1_sweep.png", 20, 13.0, 4)
-        };
-
-        SceneSprite.LoadSheet(sheet, frames, fps, startFrame: 0, staticFallbackFrame: staticFrame);
         UpdateSceneTooltip();
     }
 
+    /// <summary>
+    /// Calm ready/idle pose sitting directly on the taskbar — zero animation loop while idle or scanning!
+    /// </summary>
     public void SetIdleMode(AssistantSceneMode mode)
     {
-        _showActiveBadge = false;
+        _isActionRunning = false;
         TargetBadge.Visibility = Visibility.Collapsed;
-        SetWorkingState();
-        SetSceneMode(mode);
-        ApplyScale(_scale, save: false, preserveAnchor: IsLoaded);
+        ClearFailureVisuals(resumeAnimation: false);
+        SetSceneMode(mode, playAnimation: false);
+        ApplyWidth(_sceneWidthDip, save: false, preserveAnchor: IsLoaded);
     }
 
+    /// <summary>
+    /// Starts the high-FPS action animation when a real Sweep, Delete, or Patch operation executes.
+    /// </summary>
     public void SetBusyMode(AssistantSceneMode mode, string? targetName = null)
     {
-        _showActiveBadge = true;
+        _isActionRunning = true;
         TargetBadge.Visibility = Visibility.Visible;
-        SetWorkingState();
-        SetSceneMode(mode);
+        ClearFailureVisuals(resumeAnimation: false);
+        SetSceneMode(mode, playAnimation: true);
         SetTarget(targetName ?? LocalizationService.Current.Get("AssistantWorking"));
-        ApplyScale(_scale, save: false, preserveAnchor: IsLoaded);
+        ApplyWidth(_sceneWidthDip, save: false, preserveAnchor: IsLoaded);
     }
 
     public void SetTarget(string targetName)
@@ -102,7 +127,7 @@ public partial class SweepAssistantWindow : Window
             : targetName.Trim();
         TargetNameText.Text = cleaned;
         TargetNameText.ToolTip = cleaned;
-        TargetBadge.Visibility = _showActiveBadge ? Visibility.Visible : Visibility.Collapsed;
+        TargetBadge.Visibility = _isActionRunning ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public void SetMessage(string message)
@@ -114,25 +139,17 @@ public partial class SweepAssistantWindow : Window
 
     public void SetWorkingState()
     {
-        if (!_failedState)
+        ClearFailureVisuals(resumeAnimation: _isActionRunning);
+        if (_isActionRunning && !SceneSprite.IsPlaying)
         {
-            return;
+            SceneSprite.Resume();
         }
-
-        _failedState = false;
-        StopCryMotionAnimations();
-        ResetPetRigPose();
-        CryLayer.Opacity = 0;
-        FailureLayer.Opacity = 0;
-        PetRigHost.Visibility = Visibility.Collapsed;
-        SceneSprite.Visibility = Visibility.Visible;
-        SceneSprite.Resume();
     }
 
     public void SetFailureState()
     {
         _failedState = true;
-        _showActiveBadge = true;
+        _isActionRunning = true;
         TargetBadge.Visibility = Visibility.Visible;
         SceneSprite.Pause();
         SceneSprite.Visibility = Visibility.Collapsed;
@@ -141,14 +158,14 @@ public partial class SweepAssistantWindow : Window
         StartCryMotionAnimations(hardCry: true);
         CryLayer.Opacity = 1;
         FailureLayer.Opacity = 1;
-        ApplyScale(_scale, save: false, preserveAnchor: IsLoaded);
+        ApplyWidth(_sceneWidthDip, save: false, preserveAnchor: IsLoaded);
     }
 
     public void PausePlayback() => SceneSprite.Pause();
 
     public void ResumePlayback()
     {
-        if (!_failedState)
+        if (!_failedState && _isActionRunning)
         {
             SceneSprite.Resume();
         }
@@ -157,10 +174,29 @@ public partial class SweepAssistantWindow : Window
     public void DockOnTaskbar()
     {
         _dockedToTaskbar = true;
-        var workArea = SystemParameters.WorkArea;
-        // Sit literally flush on top of the Windows taskbar (zero bottom gap; 4px sink matches bristle contact baseline)
-        Left = Math.Max(workArea.Left + 12, workArea.Right - Width - 26);
-        Top = workArea.Bottom - Height + 4;
+        var workArea = GetCurrentWorkAreaDip();
+        Left = Math.Max(workArea.Left + 12.0, Math.Round(workArea.Right - Width - 26.0));
+        Top = Math.Round(workArea.Bottom - Height + TaskbarContactOverlapDip);
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        if (_dockedToTaskbar && IsLoaded)
+        {
+            DockOnTaskbar();
+        }
+    }
+
+    private void SystemEvents_DisplaySettingsChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (!_closedByUser && IsLoaded && _dockedToTaskbar)
+            {
+                DockOnTaskbar();
+            }
+        });
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -176,11 +212,12 @@ public partial class SweepAssistantWindow : Window
         }
 
         DragMove();
-        var workArea = SystemParameters.WorkArea;
-        // Snap gently back onto the taskbar top rim when released near the bottom edge
-        if (Math.Abs((Top + Height) - (workArea.Bottom + 4)) <= 32)
+        var workArea = GetCurrentWorkAreaDip();
+        var taskbarTargetTop = Math.Round(workArea.Bottom - Height + TaskbarContactOverlapDip);
+        // Snap crisply onto the taskbar rim when released near the bottom edge
+        if (Math.Abs(Top - taskbarTargetTop) <= 44.0)
         {
-            Top = workArea.Bottom - Height + 4;
+            Top = taskbarTargetTop;
             _dockedToTaskbar = true;
         }
         else
@@ -191,29 +228,57 @@ public partial class SweepAssistantWindow : Window
 
     private void Window_MouseWheel(object sender, MouseWheelEventArgs e)
     {
-        ApplyScale(_scale + (e.Delta > 0 ? 0.03 : -0.03), save: true, preserveAnchor: true);
+        ApplyWidth(_sceneWidthDip + (e.Delta > 0 ? 18.0 : -18.0), save: true, preserveAnchor: true);
         e.Handled = true;
     }
 
     private void SmallSizeMenuItem_Click(object sender, RoutedEventArgs e)
     {
-        ApplyScale(0.30, save: true, preserveAnchor: true);
+        ApplyWidth(SmallWidthDip, save: true, preserveAnchor: true);
     }
 
     private void MediumSizeMenuItem_Click(object sender, RoutedEventArgs e)
     {
-        ApplyScale(0.37, save: true, preserveAnchor: true);
+        ApplyWidth(MediumWidthDip, save: true, preserveAnchor: true);
     }
 
     private void LargeSizeMenuItem_Click(object sender, RoutedEventArgs e)
     {
-        ApplyScale(0.48, save: true, preserveAnchor: true);
+        ApplyWidth(LargeWidthDip, save: true, preserveAnchor: true);
     }
 
     private void CloseMenuItem_Click(object sender, RoutedEventArgs e)
     {
         _closedByUser = true;
         Close();
+    }
+
+    private static (string Sheet, int Frames, int Columns, double Fps, int IdleFrame, int LoopStart) GetSceneSpec(AssistantSceneMode mode) => mode switch
+    {
+        AssistantSceneMode.KickApps => ("Assets/animations/page2_kick.png", 96, 12, 26.0, 0, 1),
+        AssistantSceneMode.FightWindow => ("Assets/animations/page3_fight.png", 112, 14, 26.0, 0, 0),
+        AssistantSceneMode.Backup => ("Assets/animations/page4_backup.png", 72, 9, 24.0, 0, 0),
+        _ => ("Assets/animations/page1_sweep.png", 40, 8, 24.0, 0, 1)
+    };
+
+    private void ClearFailureVisuals(bool resumeAnimation)
+    {
+        if (!_failedState)
+        {
+            return;
+        }
+
+        _failedState = false;
+        StopCryMotionAnimations();
+        ResetPetRigPose();
+        CryLayer.Opacity = 0;
+        FailureLayer.Opacity = 0;
+        PetRigHost.Visibility = Visibility.Collapsed;
+        SceneSprite.Visibility = Visibility.Visible;
+        if (resumeAnimation)
+        {
+            SceneSprite.Resume();
+        }
     }
 
     private void UpdateSceneTooltip()
@@ -228,45 +293,71 @@ public partial class SweepAssistantWindow : Window
         SceneSprite.ToolTip = LocalizationService.Current.Get(key);
     }
 
-    private void ApplyScale(double scale, bool save, bool preserveAnchor)
+    private void ApplyWidth(double widthDip, bool save, bool preserveAnchor)
     {
         var oldCenterX = Left + ActualWidth / 2.0;
         var oldBottom = Top + ActualHeight;
 
-        _scale = Math.Clamp(scale, MinScale, MaxScale);
-        var t = (_scale - MinScale) / (MaxScale - MinScale);
+        _sceneWidthDip = Math.Round(Math.Clamp(widthDip, MinWidthDip, MaxWidthDip));
+        var sceneHeight = Math.Round(_sceneWidthDip / FrameAspect);
+        var badgeExtra = _isActionRunning ? ActiveBadgeExtraHeight : 0.0;
 
-        var sceneWidth = Math.Round(Lerp(196, 290, t));
-        var sceneHeight = Math.Round(sceneWidth / FrameAspect);
-        var badgeExtra = _showActiveBadge ? ActiveBadgeExtraHeight : 0.0;
-
-        Width = sceneWidth;
+        Width = _sceneWidthDip;
         Height = sceneHeight + badgeExtra;
         MinWidth = Width;
         MaxWidth = Width;
         MinHeight = Height;
         MaxHeight = Height;
 
-        SceneSprite.Width = sceneWidth;
+        SceneSprite.Width = _sceneWidthDip;
         SceneSprite.Height = sceneHeight;
         PetRigHost.Width = Math.Round(sceneHeight * 1.15);
         PetRigHost.Height = sceneHeight;
-        TargetNameText.MaxWidth = Math.Max(140, sceneWidth - 22);
+        TargetNameText.MaxWidth = Math.Max(150.0, _sceneWidthDip - 24.0);
         UpdateSizeMenuChecks();
 
         if (save)
         {
-            SaveScale(_scale);
+            SaveWidth(_sceneWidthDip);
         }
 
         if (preserveAnchor && IsLoaded)
         {
-            var workArea = SystemParameters.WorkArea;
-            Left = Math.Clamp(oldCenterX - Width / 2.0, workArea.Left, workArea.Right - Width);
+            var workArea = GetCurrentWorkAreaDip();
+            Left = Math.Round(Math.Clamp(oldCenterX - Width / 2.0, workArea.Left, workArea.Right - Width));
             Top = _dockedToTaskbar
-                ? workArea.Bottom - Height + 4
-                : Math.Clamp(oldBottom - Height, workArea.Top, workArea.Bottom - Height + 4);
+                ? Math.Round(workArea.Bottom - Height + TaskbarContactOverlapDip)
+                : Math.Round(Math.Clamp(oldBottom - Height, workArea.Top, workArea.Bottom - Height + TaskbarContactOverlapDip));
         }
+    }
+
+    private Rect GetCurrentWorkAreaDip()
+    {
+        try
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero)
+            {
+                var monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+                var info = new MonitorInfo { cbSize = Marshal.SizeOf<MonitorInfo>() };
+                if (monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info))
+                {
+                    var dpi = VisualTreeHelper.GetDpi(this);
+                    var sx = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+                    var sy = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
+                    return new Rect(
+                        info.rcWork.Left / sx,
+                        info.rcWork.Top / sy,
+                        (info.rcWork.Right - info.rcWork.Left) / sx,
+                        (info.rcWork.Bottom - info.rcWork.Top) / sy);
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        return SystemParameters.WorkArea;
     }
 
     private void UpdateSizeMenuChecks()
@@ -274,9 +365,9 @@ public partial class SweepAssistantWindow : Window
         SmallSizeMenuItem.IsCheckable = true;
         MediumSizeMenuItem.IsCheckable = true;
         LargeSizeMenuItem.IsCheckable = true;
-        SmallSizeMenuItem.IsChecked = _scale < 0.34;
-        MediumSizeMenuItem.IsChecked = _scale >= 0.34 && _scale < 0.43;
-        LargeSizeMenuItem.IsChecked = _scale >= 0.43;
+        SmallSizeMenuItem.IsChecked = _sceneWidthDip < 234.0;
+        MediumSizeMenuItem.IsChecked = _sceneWidthDip >= 234.0 && _sceneWidthDip < 304.0;
+        LargeSizeMenuItem.IsChecked = _sceneWidthDip >= 304.0;
     }
 
     private void ResetPetRigPose()
@@ -421,46 +512,71 @@ public partial class SweepAssistantWindow : Window
         transform.Y = 0;
     }
 
-    private static double LoadScale()
+    private static double LoadSavedWidth()
     {
         try
         {
             if (!File.Exists(ScalePath))
             {
-                return DefaultScale;
+                return MediumWidthDip;
             }
 
             var raw = File.ReadAllText(ScalePath).Trim();
-            return double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var scale)
-                ? Math.Clamp(scale, MinScale, MaxScale)
-                : DefaultScale;
+            return double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var width)
+                ? Math.Clamp(width, MinWidthDip, MaxWidthDip)
+                : MediumWidthDip;
         }
         catch
         {
-            return DefaultScale;
+            return MediumWidthDip;
         }
     }
 
-    private static void SaveScale(double scale)
+    private static void SaveWidth(double width)
     {
         try
         {
             AppPaths.EnsureCreated();
-            File.WriteAllText(ScalePath, scale.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+            File.WriteAllText(ScalePath, Math.Round(width).ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
         catch
         {
         }
     }
 
-    private static double Lerp(double from, double to, double amount) => from + (to - from) * amount;
-
     protected override void OnClosed(EventArgs e)
     {
+        SystemEvents.DisplaySettingsChanged -= SystemEvents_DisplaySettingsChanged;
         SceneSprite.Pause();
         StopCryMotionAnimations();
         ResetPetRigPose();
         FailureLayer.BeginAnimation(OpacityProperty, null);
         base.OnClosed(e);
+    }
+
+    private const uint MonitorDefaultToNearest = 2;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MonitorInfo lpmi);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private struct MonitorInfo
+    {
+        public int cbSize;
+        public NativeRect rcMonitor;
+        public NativeRect rcWork;
+        public uint dwFlags;
     }
 }

@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:ProperAppUpdater.Controls"
         Title="Süpürge Adam"
-        Width="220"
-        Height="116"
+        Width="264"
+        Height="145"
         WindowStyle="None"
         ResizeMode="NoResize"
         ShowActivated="False"
@@ -44,17 +44,17 @@
                            Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Target pill appears ABOVE Süpürge Adam only during active work, keeping his feet flush on the taskbar! -->
+        <!-- Target pill appears ABOVE Süpürge Adam strictly during active work, keeping his base pixel-flush on the taskbar -->
         <Border x:Name="TargetBadge"
                 Grid.Row="0"
                 Panel.ZIndex="4"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Bottom"
-                Margin="6,0,6,-4"
-                Padding="9,2"
+                Margin="6,0,6,-2"
+                Padding="9,2.5"
                 CornerRadius="9"
-                Background="#E811161F"
-                BorderBrush="#774D6178"
+                Background="#EC11161F"
+                BorderBrush="#8858708A"
                 BorderThickness="1"
                 Visibility="Collapsed"
                 IsHitTestVisible="False">
@@ -66,7 +66,7 @@
                                   Color="#000000" />
             </Border.Effect>
             <TextBlock x:Name="TargetNameText"
-                       MaxWidth="196"
+                       MaxWidth="240"
                        FontFamily="Segoe UI Semibold"
                        FontSize="10.5"
                        FontWeight="SemiBold"
@@ -76,27 +76,20 @@
                        TextWrapping="NoWrap" />
         </Border>
 
-        <!-- Scene sprite sits flush at the VERY BOTTOM of the window so Süpürge Adam rests on top of the Windows Taskbar -->
+        <!-- Scene sprite sits pixel-flush at VerticalAlignment=Bottom (0px margin) directly onto the Windows taskbar top rim -->
         <Grid x:Name="SceneHost"
               Grid.Row="1"
               Panel.ZIndex="2"
               VerticalAlignment="Bottom"
               HorizontalAlignment="Center"
               Background="{x:Null}">
-            <Grid.Effect>
-                <DropShadowEffect BlurRadius="8"
-                                  Direction="270"
-                                  Opacity="0.34"
-                                  ShadowDepth="1.5"
-                                  Color="#000000" />
-            </Grid.Effect>
-
             <controls:SpriteSheetImage x:Name="SceneSprite"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Bottom"
+                                       Stretch="Uniform"
                                        Cursor="Hand" />
 
-            <!-- Legacy crying rig shown strictly on update/removal failure states -->
+            <!-- Crying rig shown strictly on update/removal failure states -->
             <Viewbox x:Name="PetRigHost"
                      Visibility="Collapsed"
                      Stretch="Uniform"

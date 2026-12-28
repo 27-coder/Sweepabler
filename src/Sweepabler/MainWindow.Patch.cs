@@ -503,19 +503,23 @@ public partial class MainWindow
 
         var restartExplorer = review.RestartExplorerRequested;
         var cancellationToken = StartWorkForPatch(Text.Get("PatchRevertingStatus"));
+        SweepAssistantWindow? assistant = null;
 
         try
         {
+            assistant = AcquireWorkAssistant(AssistantSceneMode.FightWindow, Text.Get("PatchRevertingStatus"));
             var revertedCount = 0;
             var failedCount = 0;
 
             foreach (var record in records)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                SetAssistantState(assistant, working: true, target: record.TargetName, message: record.TargetName);
                 var progress = new Progress<string>(message =>
                 {
                     if (_isClosing) return;
                     PatchFooterText.Text = $"{record.TargetName}: {message}";
+                    SetAssistantMessage(assistant, PatchFooterText.Text);
                 });
 
                 var outcome = await _patchExecutor.RevertRecordAsync(record, progress, cancellationToken);
@@ -552,6 +556,7 @@ public partial class MainWindow
         }
         finally
         {
+            ReleaseWorkAssistant(assistant);
             EndWork();
             UpdatePatchEmptyHint();
         }

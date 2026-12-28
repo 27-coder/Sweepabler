@@ -905,10 +905,15 @@ public partial class MainWindow : Window
         if (_isBusy || _isClosing) return;
         var cancellationToken = StartWork(Text.Get("SelfChecking"));
         var restart = false;
+        var assistant = AcquireWorkAssistant(AssistantSceneMode.Sweep, Text.AppName);
         try
         {
             var update = await new SelfMaintenanceService(_httpClient).PrepareUpdateAsync(App.Settings.UpdateRepository,
-                new Progress<string>(message => SetStatus(message)), cancellationToken);
+                new Progress<string>(message =>
+                {
+                    SetStatus(message);
+                    assistant?.SetMessage(message);
+                }), cancellationToken);
             if (update is null)
             {
                 SetSelfUpdateAvailable(false);
@@ -924,7 +929,11 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException) when (_isClosing) { }
         catch (Exception exception) { LogAndShow(Text.Get("Error"), exception); }
-        finally { EndWork(); }
+        finally
+        {
+            ReleaseWorkAssistant(assistant);
+            EndWork();
+        }
         if (restart) Close();
     }
 

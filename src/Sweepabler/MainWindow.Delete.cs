@@ -522,8 +522,10 @@ public partial class MainWindow
         var cancellationToken = StartWorkForDeck(Text.Get("DeleteRemovingStatus"));
         var cleaned = false;
         var scheduledReboot = false;
+        SweepAssistantWindow? assistant = null;
         try
         {
+            assistant = AcquireWorkAssistant(AssistantSceneMode.KickApps, app.DisplayName);
             if (!await TryCloseBlockingAppProcessesAsync(app.Plan, app, cancellationToken))
             {
                 return;
@@ -588,6 +590,7 @@ public partial class MainWindow
         }
         finally
         {
+            ReleaseWorkAssistant(assistant);
             EndWork();
             UpdateDeleteEmptyHint();
         }
@@ -650,8 +653,10 @@ public partial class MainWindow
 
         var permanent = dialog.PermanentDeleteRequested;
         var cleanToken = StartWorkForDeck(Text.Get("DeleteCleaningFilesStatus"));
+        SweepAssistantWindow? assistant = null;
         try
         {
+            assistant = AcquireWorkAssistant(AssistantSceneMode.KickApps, label);
             var cleanedCount = 0;
             var failedCount = 0;
             var rebootCount = 0;
@@ -725,6 +730,7 @@ public partial class MainWindow
         }
         finally
         {
+            ReleaseWorkAssistant(assistant);
             EndWork();
         }
     }
@@ -748,8 +754,10 @@ public partial class MainWindow
 
         var permanent = review.PermanentDeleteRequested;
         var cancellationToken = StartWorkForDeck(Text.Get("DeleteCleaningFilesStatus"));
+        SweepAssistantWindow? assistant = null;
         try
         {
+            assistant = AcquireWorkAssistant(AssistantSceneMode.KickApps, selected[0].FileName);
             var deletedCount = 0;
             var failedCount = 0;
             var rebootCount = 0;
@@ -759,6 +767,7 @@ public partial class MainWindow
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 DeleteFooterText.Text = file.FileName;
+                SetAssistantState(assistant, working: true, target: file.FileName, message: file.FileName);
 
                 var result = await DeleteTargetWithEscalationAsync(
                     displayName: file.FileName,
@@ -826,6 +835,7 @@ public partial class MainWindow
         }
         finally
         {
+            ReleaseWorkAssistant(assistant);
             EndWork();
             UpdateDeleteEmptyHint();
         }
