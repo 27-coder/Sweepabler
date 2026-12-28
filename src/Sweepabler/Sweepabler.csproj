@@ -21,8 +21,10 @@
   <ItemGroup>
     <EmbeddedResource Include="catalog.json" LogicalName="catalog.json" />
     <Resource Include="Assets\assistant-rig\*.png" />
+    <Resource Include="Assets\animations\*.png" />
     <Resource Include="Assets\supurucu-polished.ico" />
     <Resource Include="Assets\supurucu-polished.png" />
+    <Resource Include="Assets\no-image.png" />
   </ItemGroup>
 
 </Project>

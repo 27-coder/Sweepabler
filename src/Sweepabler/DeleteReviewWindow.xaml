@@ -157,7 +157,7 @@
                                             CornerRadius="6"
                                             VerticalAlignment="Top"
                                             Margin="0,1,0,0">
-                                        <Image Source="{Binding IconSource}"
+                                        <Image Source="{Binding IconSource, Converter={StaticResource SafeIconConverter}}"
                                                Width="18"
                                                Height="18"
                                                HorizontalAlignment="Center"

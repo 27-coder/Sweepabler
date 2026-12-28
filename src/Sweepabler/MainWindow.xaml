@@ -8,11 +8,11 @@
         Title="Süpürücü"
         Icon="Assets/supurucu-polished.ico"
         Width="430"
-        Height="340"
+        Height="362"
         MinWidth="430"
-        MinHeight="340"
+        MinHeight="362"
         MaxWidth="430"
-        MaxHeight="340"
+        MaxHeight="362"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="NoResize"
@@ -20,6 +20,7 @@
         Background="Transparent"
         AllowsTransparency="True"
         Loaded="Window_Loaded"
+        StateChanged="Window_StateChanged"
         Closing="Window_Closing"
         Closed="Window_Closed"
         UseLayoutRounding="True"
@@ -172,18 +173,73 @@
         </Style>
     </Window.Resources>
 
-    <Border x:Name="RootShell"
-            Background="{DynamicResource WindowBackgroundBrush}"
-            BorderBrush="{DynamicResource WindowBorderBrush}"
-            BorderThickness="1"
-            CornerRadius="14"
-            Padding="14"
-            RenderTransformOrigin="0.5,0.5">
-        <Border.RenderTransform>
+    <Grid x:Name="WindowStage"
+          Background="{x:Null}"
+          RenderTransformOrigin="0.5,0.5">
+        <Grid.RenderTransform>
             <ScaleTransform x:Name="RootScale"
                             ScaleX="0.97"
                             ScaleY="0.97" />
-        </Border.RenderTransform>
+        </Grid.RenderTransform>
+
+        <!-- Soft frosted snowdrift cap draping gently across the top rim of the window -->
+        <Image x:Name="WindowSnowCap"
+               Panel.ZIndex="10"
+               Source="Assets/animations/window_snow_cap.png"
+               Width="430"
+               Height="42"
+               HorizontalAlignment="Center"
+               VerticalAlignment="Top"
+               Margin="0,5,0,0"
+               Stretch="Uniform"
+               IsHitTestVisible="False"
+               RenderOptions.BitmapScalingMode="HighQuality">
+            <Image.Effect>
+                <DropShadowEffect BlurRadius="6"
+                                  Direction="270"
+                                  Opacity="0.30"
+                                  ShadowDepth="1.5"
+                                  Color="#000000" />
+            </Image.Effect>
+        </Image>
+
+        <!-- Greeting pill popping softly beside the ex-logo header companion (2027 Kardan Adam) -->
+        <Border x:Name="SnowmanSpeechBubble"
+                Panel.ZIndex="12"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Margin="60,16,0,0"
+                Padding="7,2.5"
+                CornerRadius="9"
+                Background="#F0141A24"
+                BorderBrush="#B0E8C252"
+                BorderThickness="1"
+                Opacity="0"
+                IsHitTestVisible="False">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="7"
+                                  Direction="270"
+                                  Opacity="0.42"
+                                  ShadowDepth="1.5"
+                                  Color="#000000" />
+            </Border.Effect>
+            <TextBlock x:Name="SnowmanSpeechText"
+                       FontSize="9.5"
+                       FontWeight="SemiBold"
+                       Foreground="#FFF7E3A3"
+                       Text="Selam! 2027" />
+        </Border>
+
+        <Border x:Name="RootShell"
+                Panel.ZIndex="1"
+                Height="340"
+                VerticalAlignment="Top"
+                Margin="0,22,0,0"
+                Background="{DynamicResource WindowBackgroundBrush}"
+                BorderBrush="{DynamicResource WindowBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="14"
+                Padding="14">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -192,7 +248,7 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid x:Name="HeaderRow" Height="42">
+            <Grid x:Name="HeaderRow" Height="44">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="38" />
@@ -200,14 +256,43 @@
                 <Grid Background="Transparent" Margin="0,0,14,0"
                       MouseLeftButtonDown="Header_MouseLeftButtonDown">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="42" />
-                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Image x:Name="BrandLogo" Source="Assets/supurucu-polished.png"
-                           Width="42" Height="42" VerticalAlignment="Center"
-                           RenderOptions.BitmapScalingMode="HighQuality" />
-                    <StackPanel x:Name="HeaderText" Grid.Column="2" VerticalAlignment="Center">
+
+                    <!-- Modular ex-logo header companion slot (2027 Kardan Adam now; future post-2027 tail-chasing cat drops right here!) -->
+                    <Grid x:Name="Snowman2027Stage"
+                          Grid.Column="0"
+                          Width="54"
+                          Height="46"
+                          Margin="-4,-1,10,-1"
+                          VerticalAlignment="Center"
+                          RenderTransformOrigin="0.5,0.88">
+                        <Grid.RenderTransform>
+                            <ScaleTransform x:Name="SnowmanScale" ScaleX="1" ScaleY="1" />
+                        </Grid.RenderTransform>
+                        <Grid.Effect>
+                            <DropShadowEffect BlurRadius="6"
+                                              Direction="270"
+                                              Opacity="0.34"
+                                              ShadowDepth="1.5"
+                                              Color="#000000" />
+                        </Grid.Effect>
+                        <controls:SpriteSheetImage x:Name="Snowman2027Sprite"
+                                                   Width="54"
+                                                   Height="46"
+                                                   Cursor="Hand"
+                                                   MouseLeftButtonDown="Snowman2027Sprite_MouseLeftButtonDown">
+                            <controls:SpriteSheetImage.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem x:Name="SnowmanHideMenuItem"
+                                              Click="SnowmanHideMenuItem_Click" />
+                                </ContextMenu>
+                            </controls:SpriteSheetImage.ContextMenu>
+                        </controls:SpriteSheetImage>
+                    </Grid>
+
+                    <StackPanel x:Name="HeaderText" Grid.Column="1" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock x:Name="AppNameText" Text="Süpürücü" FontSize="20"
                                        FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
@@ -369,7 +454,7 @@
                                                 BorderThickness="1"
                                                 CornerRadius="6"
                                                 VerticalAlignment="Center">
-                                            <Image Source="{Binding IconSource}"
+                                            <Image Source="{Binding IconSource, Converter={StaticResource SafeIconConverter}}"
                                                    Width="20"
                                                    Height="20"
                                                    HorizontalAlignment="Center"
@@ -559,7 +644,7 @@
                                                     BorderThickness="1"
                                                     CornerRadius="5"
                                                     VerticalAlignment="Center">
-                                                <Image Source="{Binding IconSource}"
+                                                <Image Source="{Binding IconSource, Converter={StaticResource SafeIconConverter}}"
                                                        Width="16"
                                                        Height="16"
                                                        HorizontalAlignment="Center"
@@ -647,7 +732,7 @@
                                                     BorderThickness="1"
                                                     CornerRadius="5"
                                                     VerticalAlignment="Center">
-                                                <Image Source="{Binding IconSource}"
+                                                <Image Source="{Binding IconSource, Converter={StaticResource SafeIconConverter}}"
                                                        Width="16"
                                                        Height="16"
                                                        HorizontalAlignment="Center"
@@ -995,6 +1080,9 @@
                         <ContextMenu>
                             <MenuItem x:Name="LanguageMenuItem" Click="LanguageMenuItem_Click"/>
                             <Separator/>
+                            <MenuItem x:Name="ShowAssistantMenuItem" Click="ShowAssistantMenuItem_Click"/>
+                            <MenuItem x:Name="ShowHeaderCompanionMenuItem" Click="ShowHeaderCompanionMenuItem_Click" Visibility="Collapsed"/>
+                            <Separator/>
                             <MenuItem x:Name="ResetBlocksMenuItem" Click="ResetBlocksMenuItem_Click"/>
                         </ContextMenu>
                     </TextBlock.ContextMenu>
@@ -1019,5 +1107,6 @@
                 </Grid>
             </Grid>
         </Grid>
-    </Border>
+        </Border>
+    </Grid>
 </Window>

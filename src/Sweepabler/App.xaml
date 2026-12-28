@@ -1,7 +1,8 @@
 ﻿<Application x:Class="ProperAppUpdater.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:ProperAppUpdater.Controls">
     <Application.Resources>
-
+        <controls:SafeIconSourceConverter x:Key="SafeIconConverter" />
     </Application.Resources>
 </Application>

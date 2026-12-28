@@ -5,7 +5,7 @@
 <p align="center"><a href="https://github.com/27-coder/Sweepabler/releases/latest"><strong>↓ Download for Windows x64</strong></a></p>
 <p align="center">English · <a href="README.tr.md">Türkçe</a> · Free and open source</p>
 
-<p align="center"><img src="docs/media/update-en.png" width="430" alt="Sweepable’r Update view showing a selectable Git for Windows update"></p>
+<p align="center"><img src="docs/media/update-en.png" width="430" alt="Sweepable’r Update view showing installed apps with extracted icons, snowy window top, and 2027 Snowman header companion"></p>
 
 Sweepable’r finds outdated apps and updates the ones you choose. Its Turkish name is **Süpürücü**, and it is the first product in the Able’r family.
 
@@ -17,11 +17,11 @@ Sweepable’r finds outdated apps and updates the ones you choose. Its Turkish n
 
 First run requests administrator access and prepares any missing WinGet, Git, Chocolatey, and Scoop tools. The EXE is currently unsigned, so Windows may show a warning. See [Running it](#running-it) for details.
 
-## A 20-second look
+## An 18-second look
 
-<p align="center"><img src="docs/media/interface-demo.gif" width="494" alt="Animated Sweepable’r interface demo: choose an update and cycle through Update, Delete, Patch, and Backup"></p>
+<p align="center"><img src="docs/media/interface-demo.gif" width="640" alt="Animated Sweepable’r interface demo cycling through Update, Delete, Patch, and Backup with the taskbar-sitting Sweep Guy companion"></p>
 
-The screenshot and demo use the actual app interface with installed-app versions checked read-only. The demo shows selection and wardrobe navigation; no updates were installed. **Backup is a development preview**, with its action buttons disabled.
+The screenshots and demo use the actual app interface with installed apps and Windows patch controls checked read-only. No updates, uninstalls, or patches ran during capture. **Backup is a development preview**, with its action buttons disabled.
 
 ## What it does
 
@@ -34,7 +34,7 @@ The screenshot and demo use the actual app interface with installed-app versions
 - Checks downloaded installers and keeps a local update and cleanup history.
 - Updates itself from this repository through **Sweep the Sweepable’r**.
 
-The app is available in Turkish and English. There’s also a small broom assistant you can move, resize, or close.
+The app is available in Turkish and English. A compact 3D Sweep Guy companion sits directly on top of your Windows taskbar and switches scenes with each page (sweeping updates, tossing mischievous apps out the Windows frame, boxing the Windows frame on Patch, and shielding yellow files into the vault on Backup) — you can drag, resize, or close it anytime.
 
 Click the small red wardrobe in the top-right corner to cycle through **Update → Delete → Patch → Backup**. Update keeps the existing updater controls, Delete lets you review installed apps or largest files before cleanup, and Patch inspects and locks off Windows telemetry, bloat apps, and hidden system controls with backups and undo. Backup currently shows planned features with disabled action buttons.
 

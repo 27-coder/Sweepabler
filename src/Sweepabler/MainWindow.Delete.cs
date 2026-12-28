@@ -175,7 +175,13 @@ public partial class MainWindow
                 foreach (var plan in plans)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    list.Add((plan, AppIconService.ResolveAppIconSource(plan.DisplayIcon, plan.UninstallString)));
+                    list.Add((plan, AppIconService.ResolveAppIconSource(
+                        plan.DisplayIcon,
+                        plan.UninstallString,
+                        plan.InstallLocation,
+                        plan.DisplayName,
+                        plan.PackageProvider,
+                        plan.PackageId)));
                 }
 
                 return list;
@@ -350,8 +356,7 @@ public partial class MainWindow
             SweepAssistantWindow? assistant = null;
             try
             {
-                assistant = new SweepAssistantWindow { Owner = this };
-                assistant.Show();
+                assistant = AcquireWorkAssistant(AssistantSceneMode.KickApps);
 
                 var removedCount = 0;
                 var failedCount = 0;
@@ -428,10 +433,7 @@ public partial class MainWindow
             }
             finally
             {
-                if (assistant is { IsClosedByUser: false })
-                {
-                    assistant.Close();
-                }
+                ReleaseWorkAssistant(assistant);
 
                 EndWork();
                 UpdateDeleteEmptyHint();

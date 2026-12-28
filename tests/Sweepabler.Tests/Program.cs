@@ -78,7 +78,8 @@ internal static class Program
             ("Patch safety guard protects core Windows/WebView2/Store and validates catalog", PatchFeatureTests.SafetyGuardAndCatalogIntegrityAsync),
             ("Patch scanner detects drift, Win10/11 build gating, and locale-independent JSON", PatchFeatureTests.ScannerDriftAndJsonParsersAsync),
             ("Patch executor backs up before writing, verifies, and rolls back cleanly", PatchFeatureTests.ExecutorBackupVerifyAndExactRollbackAsync),
-            ("Patch app removal protects EdgeWebView2, locks EdgeUpdate, and verifies removal", PatchFeatureTests.EdgeAndAppxRemovalVerificationAsync)
+            ("Patch app removal protects EdgeWebView2, locks EdgeUpdate, and verifies removal", PatchFeatureTests.EdgeAndAppxRemovalVerificationAsync),
+            ("App icon resolver parses indices, decodes PNG/PE icons, and falls back to No Image", AppIconTests.ParseAndResolveIconsAsync)
         };
 
         var failed = 0;

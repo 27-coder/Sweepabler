@@ -59,6 +59,7 @@ public partial class MainWindow : Window
         AppPaths.EnsureCreated();
         SystemThemeService.Apply(System.Windows.Application.Current.Resources);
         ApplyLocalization();
+        InitializeRooftopAnimations();
         PlayLaunchFinished();
         _ = CleanupLocalDataAsync();
     }
@@ -289,11 +290,7 @@ public partial class MainWindow : Window
         SweepAssistantWindow? assistant = null;
         try
         {
-            assistant = new SweepAssistantWindow
-            {
-                Owner = this
-            };
-            assistant.Show();
+            assistant = AcquireWorkAssistant(AssistantSceneMode.Sweep);
 
             var removedShortcuts = 0;
             var updatedCount = 0;
@@ -522,10 +519,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            if (assistant is { IsClosedByUser: false })
-            {
-                assistant.Close();
-            }
+            ReleaseWorkAssistant(assistant);
 
             EndWork();
         }
@@ -1064,6 +1058,7 @@ public partial class MainWindow : Window
 
     private void Window_Closed(object? sender, EventArgs e)
     {
+        StopRooftopAnimations();
         _workCts?.Dispose();
         _workCts = null;
         _appCts.Dispose();

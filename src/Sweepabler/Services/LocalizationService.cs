@@ -415,7 +415,17 @@ public sealed class LocalizationService
         ["PatchAppBloatDesc"] = "Yerleşik Windows bloat uygulaması.",
         ["PatchAppCautionDesc"] = "İsteğe bağlı yerleşik Windows uygulaması.",
         ["PatchAppPhoneLinkCaution"] = "Telefon eşitlemesi kullanıyorsan kalsın.",
-        ["PatchAppXboxCaution"] = "Game Pass / Xbox oyunları kullanıyorsan kalsın."
+        ["PatchAppXboxCaution"] = "Game Pass / Xbox oyunları kullanıyorsan kalsın.",
+        ["DioramaUpdateTip"] = "Süpürge Adam · Güncellemeleri süpürüyor",
+        ["DioramaDeleteTip"] = "Süpürge Adam · Uygulamaları pencereden tekmeliyor",
+        ["DioramaPatchTip"] = "Süpürge Adam · Pencereyle kapışıyor",
+        ["DioramaBackupTip"] = "Süpürge Adam · Yedek kasasını koruyor",
+        ["SnowmanHello"] = "Selam! 2027",
+        ["SnowmanKiss"] = "Öptüm! ♥",
+        ["SnowmanTooltip"] = "2027 Kardan Adam · El sallaması ve öpücük için tıkla",
+        ["SnowmanHideMenu"] = "2027 Kardan Adam'ı gizle",
+        ["ShowHeaderCompanionMenu"] = "2027 Kardan Adam'ı göster",
+        ["ShowAssistantMenu"] = "Süpürge Adam'ı görev çubuğunda göster"
     };
 
     private static readonly IReadOnlyDictionary<string, string> English = new Dictionary<string, string>
@@ -831,7 +841,17 @@ public sealed class LocalizationService
         ["PatchAppBloatDesc"] = "Built-in Windows bloat app.",
         ["PatchAppCautionDesc"] = "Optional built-in Windows app.",
         ["PatchAppPhoneLinkCaution"] = "Keep if you sync your phone with Windows.",
-        ["PatchAppXboxCaution"] = "Keep if you use Game Pass or Xbox titles."
+        ["PatchAppXboxCaution"] = "Keep if you use Game Pass or Xbox titles.",
+        ["DioramaUpdateTip"] = "Sweep Guy · Sweeping updates",
+        ["DioramaDeleteTip"] = "Sweep Guy · Kicking apps out the window",
+        ["DioramaPatchTip"] = "Sweep Guy · Fighting with the window",
+        ["DioramaBackupTip"] = "Sweep Guy · Guarding the vault",
+        ["SnowmanHello"] = "Hello! 2027",
+        ["SnowmanKiss"] = "Mwah! ♥",
+        ["SnowmanTooltip"] = "2027 Snowman · Click to wave & blow kisses",
+        ["SnowmanHideMenu"] = "Hide 2027 Snowman",
+        ["ShowHeaderCompanionMenu"] = "Show 2027 Snowman",
+        ["ShowAssistantMenu"] = "Show Sweep Guy on taskbar"
     };
 
     private readonly IReadOnlyDictionary<string, string> _strings;

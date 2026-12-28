@@ -28,7 +28,13 @@ public sealed class UpdateCandidateViewModel : ObservableObject
         Publisher = installedApp.Publisher;
         InstallLocation = installedApp.InstallLocation;
         DisplayIcon = installedApp.DisplayIcon;
-        IconSource = AppIconService.ResolveIconSource(installedApp.DisplayIcon);
+        IconSource = AppIconService.ResolveAppIconSource(
+            installedApp.DisplayIcon,
+            installedApp.UninstallString,
+            installedApp.InstallLocation,
+            string.IsNullOrWhiteSpace(installedApp.DisplayName) ? catalog.Name : installedApp.DisplayName,
+            catalog.Provider,
+            catalog.PackageId);
         UninstallString = installedApp.UninstallString;
         SourceName = catalog.Provider;
     }

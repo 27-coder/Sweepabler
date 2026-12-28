@@ -339,8 +339,7 @@ public partial class MainWindow
 
         try
         {
-            assistant = new SweepAssistantWindow { Owner = this };
-            assistant.Show();
+            assistant = AcquireWorkAssistant(AssistantSceneMode.FightWindow);
 
             var appliedCount = 0;
             var failedCount = 0;
@@ -404,7 +403,7 @@ public partial class MainWindow
         }
         finally
         {
-            if (assistant is { IsClosedByUser: false }) assistant.Close();
+            ReleaseWorkAssistant(assistant);
             EndWork();
             UpdatePatchEmptyHint();
         }
@@ -428,8 +427,7 @@ public partial class MainWindow
 
         try
         {
-            assistant = new SweepAssistantWindow { Owner = this };
-            assistant.Show();
+            assistant = AcquireWorkAssistant(AssistantSceneMode.FightWindow);
 
             var removedCount = 0;
             var failedCount = 0;
@@ -492,7 +490,7 @@ public partial class MainWindow
         }
         finally
         {
-            if (assistant is { IsClosedByUser: false }) assistant.Close();
+            ReleaseWorkAssistant(assistant);
             EndWork();
             UpdatePatchEmptyHint();
         }

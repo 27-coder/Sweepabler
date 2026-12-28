@@ -120,8 +120,17 @@ public static partial class AppPathResolver
             return exeMatch.Groups["path"].Value.Trim('"');
         }
 
-        var commaIndex = cleaned.IndexOf(',', StringComparison.Ordinal);
-        return commaIndex > 0 ? cleaned[..commaIndex].Trim('"', ' ') : cleaned.Trim('"', ' ');
+        var lastComma = cleaned.LastIndexOf(',');
+        if (lastComma > 0)
+        {
+            var suffix = cleaned[(lastComma + 1)..].Trim('"', ' ');
+            if (int.TryParse(suffix, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out _))
+            {
+                return cleaned[..lastComma].Trim('"', ' ');
+            }
+        }
+
+        return cleaned.Trim('"', ' ');
     }
 
     private static string CleanPath(string value)
