@@ -122,6 +122,8 @@ public sealed class FileDeletionService
                 {
                     _recycleBackend(validatedPath);
                 }
+
+                DeleteSafetyGuard.TryRemoveEmptyStartMenuSubfolder(validatedPath, file.RootPath);
             }, cancellationToken);
 
             record.Outcome = permanentDelete ? "Deleted permanently" : "Moved to Recycle Bin";

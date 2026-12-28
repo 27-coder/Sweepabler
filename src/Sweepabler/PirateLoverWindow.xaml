@@ -92,6 +92,7 @@
                     Grid.Column="2"
                     MinWidth="136"
                     Height="36"
+                    IsEnabled="False"
                     Click="IgnoreButton_Click" />
             <Button x:Name="CloseButton"
                     Grid.Column="4"

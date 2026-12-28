@@ -74,7 +74,11 @@ internal static class Program
             ("Leftover scanner and force clean isolate app remnants and protect shared folders", DeleteFeatureTests.AppLeftoverScannerAndForceCleanAsync),
             ("Registry cleanup guard blocks system keys and requires backup before removal", DeleteFeatureTests.RegistryCleanupGuardAndBackupAsync),
             ("Stubborn delete classifies locks/capacity and safely schedules reboot cleanup", DeleteFeatureTests.StubbornDeleteEscalationAndRebootAsync),
-            ("Junk recommendation rules flag old installers/dumps while sparing user media", DeleteFeatureTests.JunkRecommendationRulesAsync)
+            ("Junk recommendation rules flag old installers/dumps while sparing user media", DeleteFeatureTests.JunkRecommendationRulesAsync),
+            ("Patch safety guard protects core Windows/WebView2/Store and validates catalog", PatchFeatureTests.SafetyGuardAndCatalogIntegrityAsync),
+            ("Patch scanner detects drift, Win10/11 build gating, and locale-independent JSON", PatchFeatureTests.ScannerDriftAndJsonParsersAsync),
+            ("Patch executor backs up before writing, verifies, and rolls back cleanly", PatchFeatureTests.ExecutorBackupVerifyAndExactRollbackAsync),
+            ("Patch app removal protects EdgeWebView2, locks EdgeUpdate, and verifies removal", PatchFeatureTests.EdgeAndAppxRemovalVerificationAsync)
         };
 
         var failed = 0;
@@ -93,6 +97,18 @@ internal static class Program
         }
 
         Console.WriteLine($"{tests.Length - failed}/{tests.Length} tests passed.");
+        try
+        {
+            var tempTestsRoot = Path.Combine(Path.GetTempPath(), "SupurucuTests");
+            if (Directory.Exists(tempTestsRoot) && !Directory.EnumerateFileSystemEntries(tempTestsRoot).Any())
+            {
+                Directory.Delete(tempTestsRoot, recursive: false);
+            }
+        }
+        catch
+        {
+        }
+
         return failed == 0 ? 0 : 1;
     }
 
@@ -164,6 +180,19 @@ internal static class Program
     private static Task TestVersionComparisonAsync()
     {
         Assert(VersionComparer.Compare("1.0.0", "1.0.0beta") > 0, "stable release ranked below beta");
+        Assert(VersionComparer.Compare("1.0.0", "1.0.0-beta.1") > 0, "stable release ranked below hyphenated beta");
+        Assert(VersionComparer.CleanVersion("1.3.0-dev+050cf3e") == "1.3.0-dev",
+            "hyphenated prerelease tag was stripped or build metadata leaked");
+        Assert(VersionComparer.Compare("1.3.0-dev+050cf3e", "1.3.0") < 0,
+            "dev prerelease build was not offered stable release upgrade");
+        Assert(VersionComparer.Compare("1.3.0", "1.3.0-dev") > 0,
+            "stable release ranked below same-base dev prerelease");
+        Assert(VersionComparer.Compare("1.3.0-dev+050cf3e", "1.3.0-dev") == 0,
+            "build metadata changed SemVer precedence");
+        Assert(VersionComparer.Compare("1.3.0-dev.2", "1.3.0-dev.10") < 0,
+            "numeric prerelease identifiers were not compared numerically");
+        Assert(VersionComparer.Compare("1.3.0-dev", "1.3.0-dev.1") < 0,
+            "prerelease with additional identifier did not rank higher");
         Assert(VersionComparer.Compare("v2.4.0", "2.4.1") < 0, "normal upgrade comparison failed");
         Assert(VersionComparer.Compare("2026.6.1", "2026.6.1") == 0, "equal versions did not compare equal");
         Assert(VersionComparer.CleanVersion("v2.55.0.windows.5") == "2.55.0.5",
@@ -246,6 +275,42 @@ internal static class Program
         var noScoopUpdate = new PackageManagerUpdateScanner.ProcessResult(0, "Scoop is up to date.", string.Empty, false);
         Assert(!PackageManagerUpdateScanner.ScoopQueryShowsPending(noScoopUpdate, "git"),
             "Scoop banner was treated as pending");
+
+        // WinGet installed-check must fail closed on CLI errors and accept official NO_APPLICATIONS_FOUND (0x8A150014).
+        Assert(PackageManagerUpdateScanner.WingetInstalledQueryShowsPresent(failed, "Git.Git"),
+            "WinGet installed query failure was treated as uninstalled");
+        var wingetNotFound = new PackageManagerUpdateScanner.ProcessResult(
+            unchecked((int)0x8A150014),
+            "No installed package found matching input criteria.",
+            string.Empty,
+            false);
+        Assert(!PackageManagerUpdateScanner.WingetInstalledQueryShowsPresent(wingetNotFound, "Git.Git"),
+            "official WinGet NO_APPLICATIONS_FOUND was treated as still installed");
+
+        // Turkish localized WinGet tables & wide overflowed rows must parse cleanly.
+        var trUpgradeHeader = $"{"Ad",-20}{"Kimlik",-24}{"Sürüm",-10}{"Kullanılabilir",-16}Kaynak";
+        var trUpgradeSep = new string('-', trUpgradeHeader.Length);
+        var trUpgradeRow = $"{"Git for Windows",-20}{"Git.Git",-24}{"2.55.0",-10}{"2.55.1",-16}winget";
+        var trOverflowRow = "Çok Uzun Türkçe Uygulama Adı  Vendor.OverflowApp  < 1.0.0  1.2.0  winget";
+        var trUpgrades = PackageManagerUpdateScanner.ParseWinget(
+            $"{trUpgradeHeader}\n{trUpgradeSep}\n{trUpgradeRow}\n{trOverflowRow}\n2 yükseltme kullanılabilir.\n",
+            onlyUpgradeRows: true);
+        Assert(trUpgrades.Count == 2, $"expected 2 localized WinGet upgrades, got {trUpgrades.Count}");
+        Assert(trUpgrades.Any(u => u.PackageId == "Git.Git" && u.AvailableVersion == "2.55.1"),
+            "Turkish WinGet upgrade row failed to parse");
+        Assert(trUpgrades.Any(u => u.PackageId == "Vendor.OverflowApp" && u.InstalledVersion == "< 1.0.0" && u.AvailableVersion == "1.2.0"),
+            "overflowed localized WinGet upgrade row failed to parse");
+
+        var trListHeader = $"{"Ad",-18}{"Kimlik",-20}{"Sürüm",-12}Kaynak";
+        var trListOut = $"{trListHeader}\n{new string('-', trListHeader.Length)}\n{"Git",-18}{"Git.Git",-20}{"2.56.1",-12}winget\n";
+        Assert(PackageManagerUpdateScanner.WingetInstalledQueryShowsPresent(
+            new PackageManagerUpdateScanner.ProcessResult(0, trListOut, string.Empty, false), "Git.Git"),
+            "Turkish WinGet installed check missed present package");
+
+        var trList5Overflow = $"{trUpgradeHeader}\n{trUpgradeSep}\nÇok Uzun Uygulama Adı  7zip.7zip  24.08  24.09  winget\n";
+        var parsed5Overflow = PackageManagerUpdateScanner.ParseWingetInstalled(trList5Overflow);
+        Assert(parsed5Overflow.Count == 1 && parsed5Overflow[0].PackageId == "7zip.7zip" && parsed5Overflow[0].InstalledVersion == "24.08",
+            "overflowed 5-column WinGet list row misidentified version as PackageId");
         return Task.CompletedTask;
     }
 
@@ -591,6 +656,18 @@ internal static class Program
             Assert(result.DeletedFiles == 1, $"expected one internal deletion, got {result.DeletedFiles}");
             Assert(!File.Exists(internalFile), "old file inside Downloads was not removed");
             Assert(File.Exists(outsideFile), "cleanup followed a junction and deleted an outside file");
+
+            // Verified installer post-update cleanup removes the installer and prunes empty app/version dirs.
+            var verifiedDir = Path.Combine(downloads, "my-app", "2.0.0");
+            Directory.CreateDirectory(verifiedDir);
+            var verifiedInstaller = Path.Combine(verifiedDir, "setup.exe");
+            await File.WriteAllTextAsync(verifiedInstaller, "ok");
+            Assert(LocalCleanupService.TryDeleteVerifiedInstaller(verifiedInstaller, downloads),
+                "post-update installer cleanup failed");
+            Assert(!File.Exists(verifiedInstaller) && !Directory.Exists(Path.Combine(downloads, "my-app")),
+                "post-update installer cleanup left empty subfolders behind");
+            Assert(!LocalCleanupService.TryDeleteVerifiedInstaller(outsideFile, downloads) && File.Exists(outsideFile),
+                "post-update installer cleanup touched an outside file");
         }
         finally
         {

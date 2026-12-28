@@ -7,6 +7,7 @@ namespace ProperAppUpdater.Services;
 public sealed class PackageManagerUpdateScanner
 {
     private const int WingetNoApplicableUpdate = unchecked((int)0x8A15002B);
+    private const int WingetNoApplicationsFound = unchecked((int)0x8A150014);
 
     public async Task<PackageManagerScanResult> ScanWithInventoryAsync(CancellationToken cancellationToken)
     {
@@ -87,9 +88,7 @@ public sealed class PackageManagerUpdateScanner
                         $"list --id \"{packageId}\" --exact --accept-source-agreements --disable-interactivity",
                         timeout,
                         cancellationToken);
-                    if (result.TimedOut) return true;
-                    return ParseWingetInstalled(result.StdOut)
-                        .Any(pkg => pkg.PackageId.Equals(packageId, StringComparison.OrdinalIgnoreCase));
+                    return WingetInstalledQueryShowsPresent(result, packageId);
                 }
 
                 case "choco":
@@ -169,6 +168,24 @@ public sealed class PackageManagerUpdateScanner
         {
             return true;
         }
+    }
+
+    internal static bool WingetInstalledQueryShowsPresent(ProcessResult result, string packageId)
+    {
+        if (result.TimedOut)
+        {
+            return true;
+        }
+
+        if (ParseWingetInstalled(result.StdOut)
+            .Any(pkg => pkg.PackageId.Equals(packageId, StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        // Only exit 0 (table parsed without this id) or APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND
+        // confirms absence. Any other non-zero exit code indicates a failed query.
+        return result.ExitCode != 0 && result.ExitCode != WingetNoApplicationsFound;
     }
 
     internal static bool WingetQueryShowsPending(ProcessResult result, string packageId)
@@ -348,17 +365,57 @@ public sealed class PackageManagerUpdateScanner
     internal static IReadOnlyList<PackageManagerUpdate> ParseWinget(string output, bool onlyUpgradeRows)
     {
         var updates = new List<PackageManagerUpdate>();
+        foreach (var row in EnumerateWingetRows(output, onlyUpgradeRows))
+        {
+            updates.Add(new PackageManagerUpdate
+            {
+                Provider = "winget",
+                PackageId = row.PackageId,
+                DisplayName = row.Name,
+                InstalledVersion = row.InstalledVersion,
+                AvailableVersion = row.AvailableVersion,
+                SourceName = "WinGet",
+                TrustSummary = $"manifest:{row.PackageId}",
+                RequiresElevation = IsLikelyMachineWideWingetPackage(row.PackageId, row.Source)
+            });
+        }
+
+        return updates;
+    }
+
+    private sealed record WingetTableLayout(int IdStart, int VersionStart, int AvailableStart, int SourceStart)
+    {
+        public bool HasAvailable => AvailableStart > VersionStart && AvailableStart < SourceStart;
+    }
+
+    private sealed record WingetParsedRow(
+        string Name,
+        string PackageId,
+        string InstalledVersion,
+        string AvailableVersion,
+        string Source);
+
+    private static IEnumerable<WingetParsedRow> EnumerateWingetRows(string output, bool onlyUpgradeRows)
+    {
         var lines = output.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
 
-        for (var index = 0; index < lines.Length; index++)
+        for (var index = 1; index < lines.Length; index++)
         {
-            var header = lines[index];
-            var idStart = header.IndexOf("Id", StringComparison.Ordinal);
-            var versionStart = header.IndexOf("Version", StringComparison.Ordinal);
-            var availableStart = header.IndexOf("Available", StringComparison.Ordinal);
-            var sourceStart = header.IndexOf("Source", StringComparison.Ordinal);
+            if (!IsWingetSeparatorLine(lines[index]))
+            {
+                continue;
+            }
 
-            if (idStart <= 0 || versionStart <= idStart || availableStart <= versionStart || sourceStart <= availableStart)
+            // WinGet localizes column titles to the OS display language (e.g. Turkish
+            // "Ad / Kimlik / Sürüm / Kullanılabilir / Kaynak"), so locate columns structurally
+            // from the header line directly above the dash separator rather than English words.
+            var layout = TryParseWingetHeader(lines[index - 1]);
+            if (layout is null)
+            {
+                continue;
+            }
+
+            if (onlyUpgradeRows && !layout.HasAvailable)
             {
                 continue;
             }
@@ -371,54 +428,368 @@ public sealed class PackageManagerUpdateScanner
                     break;
                 }
 
-                if (line.TrimStart().StartsWith("-", StringComparison.Ordinal) ||
-                    line.Contains("packages have an upgrade available", StringComparison.OrdinalIgnoreCase))
+                if (IsWingetSeparatorLine(line))
                 {
                     continue;
                 }
 
-                if (line.Length <= sourceStart)
+                if (TryParseWingetRow(line, layout, onlyUpgradeRows, out var row))
                 {
-                    continue;
+                    yield return row;
                 }
+            }
+        }
+    }
 
-                var source = Slice(line, sourceStart, line.Length - sourceStart).Trim();
-                if (!source.Contains("winget", StringComparison.OrdinalIgnoreCase) &&
-                    !source.Contains("msstore", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
+    private static bool IsWingetSeparatorLine(string line)
+    {
+        var trimmed = line.Trim();
+        if (trimmed.Length < 10)
+        {
+            return false;
+        }
 
-                var name = Slice(line, 0, idStart).Trim();
-                var packageId = Slice(line, idStart, versionStart - idStart).Trim();
-                var installed = Slice(line, versionStart, availableStart - versionStart).Trim();
-                var available = Slice(line, availableStart, sourceStart - availableStart).Trim();
-
-                if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(packageId))
-                {
-                    continue;
-                }
-
-                if (onlyUpgradeRows && string.IsNullOrWhiteSpace(available))
-                {
-                    continue;
-                }
-
-                updates.Add(new PackageManagerUpdate
-                {
-                    Provider = "winget",
-                    PackageId = packageId,
-                    DisplayName = name,
-                    InstalledVersion = installed,
-                    AvailableVersion = available,
-                    SourceName = "WinGet",
-                    TrustSummary = $"manifest:{packageId}",
-                    RequiresElevation = IsLikelyMachineWideWingetPackage(packageId, source)
-                });
+        foreach (var ch in trimmed)
+        {
+            if (ch != '-')
+            {
+                return false;
             }
         }
 
-        return updates;
+        return true;
+    }
+
+    private static WingetTableLayout? TryParseWingetHeader(string header)
+    {
+        if (string.IsNullOrWhiteSpace(header))
+        {
+            return null;
+        }
+
+        // Fast path: 4 or 5 whitespace-delimited single-word headers (EN, TR, DE, FR, ES, RU, CJK, etc.).
+        var wordStarts = FindTokenStarts(header);
+        if (wordStarts.Count == 4)
+        {
+            return new WingetTableLayout(wordStarts[1], wordStarts[2], -1, wordStarts[3]);
+        }
+
+        if (wordStarts.Count == 5)
+        {
+            return new WingetTableLayout(wordStarts[1], wordStarts[2], wordStarts[3], wordStarts[4]);
+        }
+
+        // Fallback for locales where a column title itself contains a single space: split on 2+ spaces.
+        var multiSpaceStarts = FindMultiSpaceColumnStarts(header);
+        if (multiSpaceStarts.Count == 4)
+        {
+            return new WingetTableLayout(multiSpaceStarts[1], multiSpaceStarts[2], -1, multiSpaceStarts[3]);
+        }
+
+        if (multiSpaceStarts.Count == 5)
+        {
+            return new WingetTableLayout(multiSpaceStarts[1], multiSpaceStarts[2], multiSpaceStarts[3], multiSpaceStarts[4]);
+        }
+
+        return null;
+    }
+
+    private static List<int> FindTokenStarts(string line)
+    {
+        var starts = new List<int>();
+        var inToken = false;
+        for (var i = 0; i < line.Length; i++)
+        {
+            if (!char.IsWhiteSpace(line[i]))
+            {
+                if (!inToken)
+                {
+                    starts.Add(i);
+                    inToken = true;
+                }
+            }
+            else
+            {
+                inToken = false;
+            }
+        }
+
+        return starts;
+    }
+
+    private static List<int> FindMultiSpaceColumnStarts(string line)
+    {
+        var starts = new List<int>();
+        var i = 0;
+        while (i < line.Length && char.IsWhiteSpace(line[i])) i++;
+        if (i >= line.Length) return starts;
+
+        starts.Add(i);
+        var spaces = 0;
+        for (; i < line.Length; i++)
+        {
+            if (line[i] == ' ')
+            {
+                spaces++;
+            }
+            else
+            {
+                if (spaces >= 2)
+                {
+                    starts.Add(i);
+                }
+
+                spaces = 0;
+            }
+        }
+
+        return starts;
+    }
+
+    private static bool TryParseWingetRow(
+        string line,
+        WingetTableLayout layout,
+        bool onlyUpgradeRows,
+        out WingetParsedRow row)
+    {
+        row = default!;
+
+        // 1. Try header-aligned column slicing first.
+        if (line.Length > layout.SourceStart)
+        {
+            var source = Slice(line, layout.SourceStart, line.Length - layout.SourceStart).Trim();
+            if (IsSupportedWingetSource(source))
+            {
+                var versionEnd = layout.HasAvailable ? layout.AvailableStart : layout.SourceStart;
+                var name = Slice(line, 0, layout.IdStart).Trim();
+                var packageId = Slice(line, layout.IdStart, layout.VersionStart - layout.IdStart).Trim();
+                var installed = Slice(line, layout.VersionStart, versionEnd - layout.VersionStart).Trim();
+                var available = layout.HasAvailable
+                    ? Slice(line, layout.AvailableStart, layout.SourceStart - layout.AvailableStart).Trim()
+                    : string.Empty;
+
+                if (IsCleanWingetRow(name, packageId, installed, available, onlyUpgradeRows))
+                {
+                    row = new WingetParsedRow(name, packageId, installed, available, source);
+                    return true;
+                }
+            }
+        }
+
+        // 2. Fallback for wide/non-ASCII rows whose columns overflowed header character offsets:
+        // parse right-to-left anchored on the untranslated trailing source token ("winget"/"msstore").
+        return TryParseWingetRowRightToLeft(line, layout.HasAvailable, onlyUpgradeRows, out row);
+    }
+
+    private static bool TryParseWingetRowRightToLeft(
+        string line,
+        bool hasAvailableColumn,
+        bool onlyUpgradeRows,
+        out WingetParsedRow row)
+    {
+        row = default!;
+        var tokens = FindTokenSpans(line);
+        if (tokens.Count < (onlyUpgradeRows ? 5 : 4))
+        {
+            return false;
+        }
+
+        var sourceSpan = tokens[^1];
+        var source = line.Substring(sourceSpan.Start, sourceSpan.Length);
+        if (!IsSupportedWingetSource(source))
+        {
+            return false;
+        }
+
+        var cursor = tokens.Count - 2;
+        var available = string.Empty;
+
+        if (hasAvailableColumn && onlyUpgradeRows)
+        {
+            if (!TryPopVersionToken(line, tokens, ref cursor, out available))
+            {
+                return false;
+            }
+        }
+
+        if (!TryPopVersionToken(line, tokens, ref cursor, out var installed))
+        {
+            return false;
+        }
+
+        if (cursor < 1)
+        {
+            return false;
+        }
+
+        // In a 5-column `winget list` row where Available is populated, `installed` above was
+        // actually Available when the preceding token is a version (e.g. "24.08" or "< 1.0.0")
+        // rather than a package id.
+        if (hasAvailableColumn && !onlyUpgradeRows && cursor >= 2)
+        {
+            var probeCursor = cursor;
+            var candidateSpan = tokens[probeCursor];
+            var candidate = line.Substring(candidateSpan.Start, candidateSpan.Length);
+            var candidateLooksLikeVersion = LooksLikePureVersionToken(candidate) || !IsValidWingetPackageId(candidate);
+            if (candidateLooksLikeVersion)
+            {
+                var nextCursor = probeCursor - 1;
+                if (nextCursor >= 1 && line.Substring(tokens[nextCursor].Start, tokens[nextCursor].Length) is "<" or ">")
+                {
+                    nextCursor--;
+                }
+
+                if (nextCursor >= 1)
+                {
+                    var earlierId = line.Substring(tokens[nextCursor].Start, tokens[nextCursor].Length);
+                    if (IsValidWingetPackageId(earlierId) && !LooksLikePureVersionToken(earlierId))
+                    {
+                        available = installed;
+                        if (!TryPopVersionToken(line, tokens, ref cursor, out installed) || cursor < 1)
+                        {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+
+        var idSpan = tokens[cursor];
+        var packageId = line.Substring(idSpan.Start, idSpan.Length);
+        var name = line[..idSpan.Start].Trim();
+
+        if (!IsCleanWingetRow(name, packageId, installed, available, onlyUpgradeRows))
+        {
+            return false;
+        }
+
+        row = new WingetParsedRow(name, packageId, installed, available, source);
+        return true;
+    }
+
+    private static bool TryPopVersionToken(
+        string line,
+        List<(int Start, int Length)> tokens,
+        ref int cursor,
+        out string value)
+    {
+        value = string.Empty;
+        if (cursor < 0)
+        {
+            return false;
+        }
+
+        var span = tokens[cursor];
+        var token = line.Substring(span.Start, span.Length);
+        cursor--;
+
+        // WinGet formats lower-bounded versions as "< 1.2.3" (two whitespace-separated tokens).
+        if (cursor >= 0)
+        {
+            var prevSpan = tokens[cursor];
+            var prev = line.Substring(prevSpan.Start, prevSpan.Length);
+            if (prev is "<" or ">")
+            {
+                token = $"{prev} {token}";
+                cursor--;
+            }
+        }
+
+        value = token;
+        return !string.IsNullOrWhiteSpace(value);
+    }
+
+    private static List<(int Start, int Length)> FindTokenSpans(string line)
+    {
+        var spans = new List<(int Start, int Length)>();
+        var i = 0;
+        while (i < line.Length)
+        {
+            while (i < line.Length && char.IsWhiteSpace(line[i])) i++;
+            if (i >= line.Length) break;
+            var start = i;
+            while (i < line.Length && !char.IsWhiteSpace(line[i])) i++;
+            spans.Add((start, i - start));
+        }
+
+        return spans;
+    }
+
+    private static bool IsSupportedWingetSource(string source)
+    {
+        return source.Equals("winget", StringComparison.OrdinalIgnoreCase) ||
+               source.Equals("msstore", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsCleanWingetRow(
+        string name,
+        string packageId,
+        string installed,
+        string available,
+        bool onlyUpgradeRows)
+    {
+        if (string.IsNullOrWhiteSpace(name) ||
+            string.IsNullOrWhiteSpace(packageId) ||
+            string.IsNullOrWhiteSpace(installed) ||
+            !IsValidWingetPackageId(packageId))
+        {
+            return false;
+        }
+
+        if (onlyUpgradeRows && string.IsNullOrWhiteSpace(available))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool LooksLikePureVersionToken(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        if (token.Equals("Unknown", StringComparison.OrdinalIgnoreCase) ||
+            token.Equals("Bilinmiyor", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var core = token.Split(['-', '+'], 2)[0];
+        if (!core.Contains('.') || !char.IsDigit(core[0]))
+        {
+            return false;
+        }
+
+        foreach (var ch in core)
+        {
+            if (!char.IsDigit(ch) && ch != '.')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsValidWingetPackageId(string packageId)
+    {
+        if (string.IsNullOrWhiteSpace(packageId) || packageId.Any(char.IsWhiteSpace))
+        {
+            return false;
+        }
+
+        try
+        {
+            PackageIdentity.Require("winget", packageId);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static bool IsLikelyMachineWideWingetPackage(string packageId, string source)
@@ -734,70 +1105,9 @@ public sealed class PackageManagerUpdateScanner
 
     internal static IReadOnlyList<InstalledPackageInfo> ParseWingetInstalled(string output)
     {
-        var packages = new List<InstalledPackageInfo>();
-        var lines = output.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
-
-        for (var index = 0; index < lines.Length; index++)
-        {
-            var header = lines[index];
-            var idStart = header.IndexOf("Id", StringComparison.Ordinal);
-            var versionStart = header.IndexOf("Version", StringComparison.Ordinal);
-            var availableStart = header.IndexOf("Available", StringComparison.Ordinal);
-            var sourceStart = header.IndexOf("Source", StringComparison.Ordinal);
-
-            if (idStart <= 0 || versionStart <= idStart || sourceStart <= versionStart)
-            {
-                continue;
-            }
-
-            var versionEnd = availableStart > versionStart && availableStart < sourceStart
-                ? availableStart
-                : sourceStart;
-
-            for (index += 1; index < lines.Length; index++)
-            {
-                var line = lines[index];
-                if (string.IsNullOrWhiteSpace(line))
-                {
-                    break;
-                }
-
-                if (line.TrimStart().StartsWith("-", StringComparison.Ordinal) ||
-                    line.Length <= sourceStart)
-                {
-                    continue;
-                }
-
-                var source = Slice(line, sourceStart, line.Length - sourceStart).Trim();
-                if (!source.Contains("winget", StringComparison.OrdinalIgnoreCase) &&
-                    !source.Contains("msstore", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                var name = Slice(line, 0, idStart).Trim();
-                var packageId = Slice(line, idStart, versionStart - idStart).Trim();
-                var version = Slice(line, versionStart, versionEnd - versionStart).Trim();
-
-                if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(packageId))
-                {
-                    continue;
-                }
-
-                try
-                {
-                    PackageIdentity.Require("winget", packageId);
-                }
-                catch
-                {
-                    continue;
-                }
-
-                packages.Add(new InstalledPackageInfo("winget", packageId, name, version, "WinGet"));
-            }
-        }
-
-        return packages;
+        return EnumerateWingetRows(output, onlyUpgradeRows: false)
+            .Select(row => new InstalledPackageInfo("winget", row.PackageId, row.Name, row.InstalledVersion, "WinGet"))
+            .ToList();
     }
 
     internal static IReadOnlyList<InstalledPackageInfo> ParseChocolateyInstalled(string output)

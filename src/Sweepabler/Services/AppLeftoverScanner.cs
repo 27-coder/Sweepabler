@@ -54,6 +54,7 @@ public static partial class AppLeftoverScanner
         {
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            CombineIfPresent(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Path.Combine("AppData", "LocalLow")),
             CombineIfPresent(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs"),
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)
         }
@@ -137,8 +138,9 @@ public static partial class AppLeftoverScanner
 
         var tokens = BuildMatchTokens(plan);
 
-        // 1. Residual InstallLocation (only if dedicated and not shared by any remaining app).
-        var installDir = TryValidateUnsharedInstallLocation(plan.InstallLocation, remainingInstalledApps);
+        // 1. Residual install directory (InstallLocation, or strictly verified inference from
+        // DisplayIcon / UninstallString when InstallLocation was omitted by the vendor).
+        var installDir = TryResolveDedicatedInstallFolder(plan, remainingInstalledApps, out _);
         if (!string.IsNullOrWhiteSpace(installDir) && seenFolders.Add(installDir))
         {
             var size = MeasureDirectorySizeSafe(installDir, cancellationToken);
@@ -196,7 +198,7 @@ public static partial class AppLeftoverScanner
         }
 
         // 3. Orphaned / leftover .lnk shortcuts pointing into the removed app.
-        ScanShortcutsForApp(plan, effectiveRoots.ShortcutRoots, resolveShortcut, results, cancellationToken);
+        ScanShortcutsForApp(plan, installDir, effectiveRoots.ShortcutRoots, resolveShortcut, results, cancellationToken);
 
         // 4. Leftover software / Uninstall registry keys.
         if (effectiveRoots.ScanRegistry)
@@ -251,10 +253,118 @@ public static partial class AppLeftoverScanner
         }
     }
 
-    internal static IReadOnlySet<string> BuildMatchTokens(AppRemovalPlan plan)
+    /// <summary>
+    /// Resolves a verified, unshared dedicated install directory for an app. Uses registered
+    /// InstallLocation first; if blank or absent, conservatively infers the parent directory
+    /// of DisplayIcon or UninstallString ONLY when it passes DeleteSafetyGuard, is unshared,
+    /// and its leaf folder name strictly matches the app's own normalized identity tokens.
+    /// </summary>
+    public static string? TryResolveDedicatedInstallFolder(
+        AppRemovalPlan plan,
+        IReadOnlyList<InstalledApp> otherInstalledApps,
+        out bool skippedBecauseShared)
+    {
+        return TryResolveDedicatedInstallFolder(
+            plan.DisplayName,
+            plan.InstallLocation,
+            plan.DisplayIcon,
+            plan.UninstallString,
+            plan.PackageId,
+            otherInstalledApps,
+            out skippedBecauseShared);
+    }
+
+    public static string? TryResolveDedicatedInstallFolder(
+        string displayName,
+        string installLocation,
+        string displayIcon,
+        string uninstallString,
+        string packageId,
+        IReadOnlyList<InstalledApp> otherInstalledApps,
+        out bool skippedBecauseShared)
+    {
+        skippedBecauseShared = false;
+
+        if (!string.IsNullOrWhiteSpace(installLocation))
+        {
+            try
+            {
+                var expanded = Environment.ExpandEnvironmentVariables(installLocation.Trim().Trim('"'));
+                var validated = DeleteSafetyGuard.ValidateDedicatedAppDirectory(expanded);
+                if (IsSharedWithRemainingApp(validated, otherInstalledApps))
+                {
+                    skippedBecauseShared = true;
+                    return null;
+                }
+
+                return validated;
+            }
+            catch
+            {
+                // Missing, protected, or non-dedicated InstallLocation — fall through to conservative inference.
+            }
+        }
+
+        var tokens = BuildMatchTokens(displayName, string.Empty, packageId);
+        if (tokens.Count == 0)
+        {
+            return null;
+        }
+
+        foreach (var rawSource in new[] { displayIcon, uninstallString })
+        {
+            var exePath = AppPathResolver.ExtractExecutablePath(rawSource);
+            if (string.IsNullOrWhiteSpace(exePath)) continue;
+
+            string? candidateDir;
+            try
+            {
+                candidateDir = Path.GetDirectoryName(Path.GetFullPath(exePath));
+            }
+            catch
+            {
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(candidateDir)) continue;
+
+            string validated;
+            try
+            {
+                validated = DeleteSafetyGuard.ValidateDedicatedAppDirectory(candidateDir);
+            }
+            catch
+            {
+                continue;
+            }
+
+            // Strict leaf-name match prevents ever inferring a generic parent like "bin" or "tools".
+            var leaf = Path.GetFileName(validated);
+            var normalizedLeaf = AppMatcher.Normalize(StripVersionNoise(leaf));
+            if (string.IsNullOrWhiteSpace(normalizedLeaf) || !tokens.Contains(normalizedLeaf))
+            {
+                continue;
+            }
+
+            if (IsSharedWithRemainingApp(validated, otherInstalledApps))
+            {
+                skippedBecauseShared = true;
+                return null;
+            }
+
+            return validated;
+        }
+
+        return null;
+    }
+
+    internal static IReadOnlySet<string> BuildMatchTokens(AppRemovalPlan plan) =>
+        BuildMatchTokens(plan.DisplayName, plan.InstallLocation, plan.PackageId);
+
+    private static IReadOnlySet<string> BuildMatchTokens(string displayName, string installLocation, string packageId)
     {
         var tokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var cleanName = StripVersionNoise(plan.DisplayName);
+        var cleanName = StripVersionNoise(displayName);
         var normalizedFull = AppMatcher.Normalize(cleanName);
         if (normalizedFull.Length >= 4)
         {
@@ -262,9 +372,9 @@ public static partial class AppLeftoverScanner
         }
 
         // Exact leaf folder name of a dedicated InstallLocation (allows short exact names like "vlc", "obs", "7z").
-        if (!string.IsNullOrWhiteSpace(plan.InstallLocation))
+        if (!string.IsNullOrWhiteSpace(installLocation))
         {
-            var leaf = Path.GetFileName(plan.InstallLocation.Trim().Trim('"').TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            var leaf = Path.GetFileName(installLocation.Trim().Trim('"').TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             if (!DeleteSafetyGuard.IsSharedVendorDirectoryName(leaf))
             {
                 var leafNorm = AppMatcher.Normalize(StripVersionNoise(leaf));
@@ -276,9 +386,9 @@ public static partial class AppLeftoverScanner
         }
 
         // Package ID leaf segment (e.g. "OBSProject.OBSStudio" -> "obsstudio", "ripgrep" -> "ripgrep").
-        if (!string.IsNullOrWhiteSpace(plan.PackageId))
+        if (!string.IsNullOrWhiteSpace(packageId))
         {
-            var segment = plan.PackageId.Split(['.', '/']).LastOrDefault() ?? string.Empty;
+            var segment = packageId.Split(['.', '/']).LastOrDefault() ?? string.Empty;
             var segNorm = AppMatcher.Normalize(segment);
             if (segNorm.Length >= 4)
             {
@@ -404,12 +514,14 @@ public static partial class AppLeftoverScanner
 
     private static void ScanShortcutsForApp(
         AppRemovalPlan plan,
+        string? resolvedInstallDir,
         IReadOnlyList<string> shortcutRoots,
         Func<string, string> resolveShortcut,
         List<AppLeftoverItem> results,
         CancellationToken cancellationToken)
     {
-        var installPrefix = NormalizeDirWithTrailingSlash(plan.InstallLocation);
+        var installPrefix = NormalizeDirWithTrailingSlash(
+            !string.IsNullOrWhiteSpace(plan.InstallLocation) ? plan.InstallLocation : resolvedInstallDir ?? string.Empty);
         var iconExe = NormalizeExe(AppPathResolver.ExtractExecutablePath(plan.DisplayIcon));
         var uninstallExe = NormalizeExe(AppPathResolver.ExtractExecutablePath(plan.UninstallString));
 
@@ -426,7 +538,11 @@ public static partial class AppLeftoverScanner
             if (!Directory.Exists(root)) continue;
 
             var candidateDirs = new List<string> { root };
-            candidateDirs.AddRange(SafeEnumerateDirectories(root));
+            foreach (var level1 in SafeEnumerateDirectories(root))
+            {
+                candidateDirs.Add(level1);
+                candidateDirs.AddRange(SafeEnumerateDirectories(level1));
+            }
 
             foreach (var dir in candidateDirs)
             {

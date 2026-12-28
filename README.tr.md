@@ -21,7 +21,7 @@ Süpürücü, eski uygulamaları bulur ve seçtiklerini günceller. İngilizce a
 
 <p align="center"><img src="docs/media/interface-demo.gif" width="494" alt="Sweepable’r arayüz demosu: güncelleme seçimi ve Güncelle, Sil, Yama, Yedekle alanları arasında geçiş"></p>
 
-Ekran görüntüsü ve demo, kurulu uygulama sürümleri salt okunur biçimde kontrol edilerek gerçek uygulama arayüzünden hazırlandı. Demo seçim ve gardırop geçişlerini gösterir; hiçbir güncelleme kurulmadı. **Yama ve Yedekle geliştirme önizlemeleridir**; işlem düğmeleri henüz etkin değildir. Demo İngilizce arayüzü gösterir.
+Ekran görüntüsü ve demo, kurulu uygulama sürümleri salt okunur biçimde kontrol edilerek gerçek uygulama arayüzünden hazırlandı. Demo seçim ve gardırop geçişlerini gösterir; hiçbir güncelleme kurulmadı. **Yedekle geliştirme önizlemesidir**; işlem düğmeleri henüz etkin değildir. Demo İngilizce arayüzü gösterir.
 
 ## Neler yapıyor?
 
@@ -30,12 +30,13 @@ Ekran görüntüsü ve demo, kurulu uygulama sürümleri salt okunur biçimde ko
 - Python, Anaconda ve Miniconda gibi ilişkili uygulamaları birlikte gösterir. Sürümleri ve seçimleri ayrı kalır.
 - **Korsan-aslanı!** ile seçtiğin uygulamaları güncelleme dışında tutar.
 - Seçtiğin uygulamaları (Scoop, Chocolatey, MSI, WinGet veya resmî kaldırıcılarla) kaldırır, sonrasında geride kalan klasör, kırık kısayol ve kayıt defteri artıklarını kontrol etmen için önerir (kayıt defteri anahtarlarını önce `.reg` olarak yedekler), bozuk kaldırıcılar için Zorla Temizle sunar ve kilitli/inatçı dosyalar için süreç kapatma veya yeniden başlatmada silme seçenekleriyle büyük/çöp olabilecek dosyaları Geri Dönüşüm Kutusu'na göndererek temizler.
+- Windows telemetrisini (ilkeler, servisler ve görevler), Copilot'u, Recall'u, Edge geri yükleme/arka plan yükünü (WebView2 korunarak), OneDrive'ı, reklamları ve gizli Windows kontrollerini `.reg` yedeği, bozulma takibi ve tek tıkla geri alma ile kapatır; seçilen yerleşik Windows bloat uygulamalarını kaldırır.
 - İndirilen yükleyicileri kontrol eder ve güncelleme/temizlik geçmişini bilgisayarında saklar.
 - **Süpürücü’yü süpür** düğmesiyle bu depodan kendini günceller.
 
 Türkçe ve İngilizce kullanılabilir. Küçük bir süpürge yardımcısı da var; taşıyabilir, boyutunu değiştirebilir veya kapatabilirsin.
 
-Sağ üstteki küçük kırmızı gardıroba tıklayarak **Güncelle → Sil → Yama → Yedekle** alanları arasında geçiş yapabilirsin. Güncelle mevcut güncelleme araçlarını korur, Sil ise temizlemeden önce kurulu uygulamaları ve en büyük dosyaları inceleyip kaldırmanı sağlar. Yama ve Yedekle alanları şimdilik planlanan özellikleri gösterir; işlem düğmeleri etkin değildir.
+Sağ üstteki küçük kırmızı gardıroba tıklayarak **Güncelle → Sil → Yama → Yedekle** alanları arasında geçiş yapabilirsin. Güncelle mevcut güncelleme araçlarını korur, Sil kurulu uygulamaları ve en büyük dosyaları inceleyip kaldırmanı sağlar, Yama ise Windows telemetrisini, bloat uygulamalarını ve gizli sistem kontrollerini yedekleyip geri alınabilir biçimde düzenler. Yedekle alanı şimdilik planlanan özellikleri gösterir; işlem düğmeleri etkin değildir.
 
 ## Çalıştırmak
 
@@ -47,11 +48,11 @@ Sağ üstteki küçük kırmızı gardıroba tıklayarak **Güncelle → Sil →
 
 **Morukları bul**, geliştirme ön sürümleri dahil bu depoda Süpürücü için de güncelleme arar. Süpürücü normal uygulama listesine eklenmez; doğrulanmış daha yeni bir sürüm varsa **Süpürücü’yü süpür** yazısı yeşile döner. Bu düğmeye tıklayınca indirme doğrulanır, uygulama kapatılıp çalışan kopya değiştirilir ve yeniden açılır. **Süpürücü’yü sil** onaydan sonra o taşınabilir EXE’yi kaldırır; kayıtlı veriler ve kurulu araçlar kalır.
 
-Mevcut kararlı sürüm **1.2.6**, en yeni geliştirme ön sürümü **1.3.0-dev**. Geliştirme devam ediyor. EXE henüz imzalı olmadığı için açarken Windows uyarısı görebilirsin.
+Mevcut kararlı sürüm **1.3.0**. Geliştirme devam ediyor. EXE henüz imzalı olmadığı için açarken Windows uyarısı görebilirsin.
 
 ## Sırada ne var?
 
-Daha fazla uygulama desteği, yedekleme, temizlik önizlemesi, dosya parçalama ve Copilot ya da Edge gibi Windows bileşenleri için seçenekler. Bunlar henüz uygulamada yok.
+Daha fazla uygulama desteği, yedekleme ve güvenli dosya parçalama. Bunlar henüz uygulamada yok.
 
 ## Neden Süpürücü?
 

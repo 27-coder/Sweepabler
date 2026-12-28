@@ -316,103 +316,126 @@ public partial class MainWindow
             return;
         }
 
+        // Single broken-uninstaller app: open Force Clean review directly without a redundant modal.
+        if (selected.Count == 1 && selected[0].Plan.Method == AppRemovalMethod.ForceCleanOnly)
+        {
+            var brokenApp = selected[0];
+            var installedNow = await Task.Run(_installedAppScanner.Scan);
+            if (_isClosing) return;
+            var forcePlan = AppForceCleaner.BuildPlan(brokenApp.Plan, installedNow);
+            if (!forcePlan.HasAnyTarget)
+            {
+                SetDeleteStatus(Text.Get("DeleteSkippedStatus"), string.Format(Text.Get("DeleteForceCleanNothing"), brokenApp.DisplayName));
+                return;
+            }
+
+            await RunForceCleanAsync(brokenApp, forcePlan);
+            return;
+        }
+
         var review = new DeleteReviewWindow(selected) { Owner = this };
         if (review.ShowDialog() != true)
         {
             return;
         }
 
-        var cancellationToken = StartWorkForDeck(Text.Get("DeleteRemovingStatus"));
-        SweepAssistantWindow? assistant = null;
+        var normalApps = selected.Where(app => app.Plan.Method != AppRemovalMethod.ForceCleanOnly).ToList();
+        var brokenApps = selected.Where(app => app.Plan.Method == AppRemovalMethod.ForceCleanOnly).ToList();
         var removedPlans = new List<AppRemovalPlan>();
         var failedApps = new List<DeletableAppViewModel>();
-        try
+
+        if (normalApps.Count > 0)
         {
-            assistant = new SweepAssistantWindow { Owner = this };
-            assistant.Show();
-
-            var removedCount = 0;
-            var failedCount = 0;
-            var skippedCount = 0;
-
-            foreach (var app in selected)
+            var cancellationToken = StartWorkForDeck(Text.Get("DeleteRemovingStatus"));
+            SweepAssistantWindow? assistant = null;
+            try
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                SetAssistantState(assistant, working: true, target: app.DisplayName, message: app.DisplayName);
+                assistant = new SweepAssistantWindow { Owner = this };
+                assistant.Show();
 
-                if (!await TryCloseBlockingAppProcessesAsync(app.Plan, app, cancellationToken))
+                var removedCount = 0;
+                var failedCount = 0;
+                var skippedCount = 0;
+
+                foreach (var app in normalApps)
                 {
-                    skippedCount++;
-                    continue;
-                }
+                    cancellationToken.ThrowIfCancellationRequested();
+                    SetAssistantState(assistant, working: true, target: app.DisplayName, message: app.DisplayName);
 
-                var progress = new Progress<string>(message =>
-                {
-                    if (_isClosing) return;
-                    app.Status = message;
-                    DeleteStatusText.Text = $"{app.DisplayName}: {message}";
-                    SetAssistantMessage(assistant, DeleteStatusText.Text);
-                });
-
-                var outcome = await _appRemovalExecutor.UninstallAsync(app.Plan, progress, cancellationToken);
-                switch (outcome.Status)
-                {
-                    case AppRemovalStatus.Removed:
-                        removedCount++;
-                        removedPlans.Add(app.Plan);
-                        app.PropertyChanged -= DeleteItem_PropertyChanged;
-                        _allDeletableApps.Remove(app);
-                        FilteredDeletableApps.Remove(app);
-                        DeleteFooterText.Text = $"{app.DisplayName}: {Text.Get("DeleteRemovedStatus")}";
-                        break;
-
-                    case AppRemovalStatus.CancelledByUser:
+                    if (!await TryCloseBlockingAppProcessesAsync(app.Plan, app, cancellationToken))
+                    {
                         skippedCount++;
-                        app.Status = Text.Get("DeleteSkippedStatus");
-                        app.IsSelected = false;
-                        break;
+                        continue;
+                    }
 
-                    default:
-                        failedCount++;
-                        failedApps.Add(app);
-                        app.Status = Text.Get("DeleteFailedStatus");
-                        DeleteFooterText.Text = string.IsNullOrWhiteSpace(outcome.Record.Error)
-                            ? outcome.Record.Outcome
-                            : outcome.Record.Error;
-                        break;
+                    var progress = new Progress<string>(message =>
+                    {
+                        if (_isClosing) return;
+                        app.Status = message;
+                        DeleteStatusText.Text = $"{app.DisplayName}: {message}";
+                        SetAssistantMessage(assistant, DeleteStatusText.Text);
+                    });
+
+                    var outcome = await _appRemovalExecutor.UninstallAsync(app.Plan, progress, cancellationToken);
+                    switch (outcome.Status)
+                    {
+                        case AppRemovalStatus.Removed:
+                            removedCount++;
+                            removedPlans.Add(app.Plan);
+                            app.PropertyChanged -= DeleteItem_PropertyChanged;
+                            _allDeletableApps.Remove(app);
+                            FilteredDeletableApps.Remove(app);
+                            DeleteFooterText.Text = $"{app.DisplayName}: {Text.Get("DeleteRemovedStatus")}";
+                            break;
+
+                        case AppRemovalStatus.CancelledByUser:
+                            skippedCount++;
+                            app.Status = Text.Get("DeleteSkippedStatus");
+                            app.IsSelected = false;
+                            break;
+
+                        default:
+                            failedCount++;
+                            failedApps.Add(app);
+                            app.Status = Text.Get("DeleteFailedStatus");
+                            DeleteFooterText.Text = string.IsNullOrWhiteSpace(outcome.Record.Error)
+                                ? outcome.Record.Outcome
+                                : outcome.Record.Error;
+                            break;
+                    }
                 }
+
+                var hasIssues = failedCount > 0 || skippedCount > 0;
+                DeleteStatusText.Text = hasIssues
+                    ? Text.Get("DoneWithIssues")
+                    : string.Format(Text.Get("DeleteAppsDone"), removedCount);
+                DeleteFooterText.Text = string.Format(Text.Get("DeleteAppsSummary"), removedCount, failedCount, skippedCount);
+
+                if (failedCount > 0)
+                {
+                    SetAssistantFailure(assistant);
+                }
+
+                SetAssistantTarget(assistant, Text.Get(hasIssues ? "AssistantDoneWithIssues" : "AssistantDone"));
+                SetAssistantMessage(assistant, DeleteFooterText.Text);
             }
-
-            var hasIssues = failedCount > 0 || skippedCount > 0;
-            DeleteStatusText.Text = hasIssues
-                ? Text.Get("DoneWithIssues")
-                : string.Format(Text.Get("DeleteAppsDone"), removedCount);
-            DeleteFooterText.Text = string.Format(Text.Get("DeleteAppsSummary"), removedCount, failedCount, skippedCount);
-
-            if (failedCount > 0)
+            catch (OperationCanceledException) when (_isClosing)
             {
-                SetAssistantFailure(assistant);
             }
-
-            SetAssistantTarget(assistant, Text.Get(hasIssues ? "AssistantDoneWithIssues" : "AssistantDone"));
-            SetAssistantMessage(assistant, DeleteFooterText.Text);
-        }
-        catch (OperationCanceledException) when (_isClosing)
-        {
-        }
-        catch (Exception exception)
-        {
-            LogAndShowDeleteError(Text.Get("Error"), exception);
-        }
-        finally
-        {
-            if (assistant is { IsClosedByUser: false })
+            catch (Exception exception)
             {
-                assistant.Close();
+                LogAndShowDeleteError(Text.Get("Error"), exception);
             }
+            finally
+            {
+                if (assistant is { IsClosedByUser: false })
+                {
+                    assistant.Close();
+                }
 
-            EndWork();
-            UpdateDeleteEmptyHint();
+                EndWork();
+                UpdateDeleteEmptyHint();
+            }
         }
 
         if (_isClosing) return;
@@ -423,7 +446,24 @@ public partial class MainWindow
             await PromptAndCleanLeftoversAsync(removedPlans);
         }
 
-        // 2. For any app whose official uninstaller refused or failed, offer Force Clean.
+        // 2. For selected broken-uninstaller apps, open Force Clean review directly.
+        foreach (var brokenApp in brokenApps)
+        {
+            if (_isClosing) break;
+            var installedNow = await Task.Run(_installedAppScanner.Scan);
+            var forcePlan = AppForceCleaner.BuildPlan(brokenApp.Plan, installedNow);
+            if (!forcePlan.HasAnyTarget)
+            {
+                brokenApp.Status = Text.Get("DeleteSkippedStatus");
+                brokenApp.IsSelected = false;
+                SetDeleteStatus(Text.Get("DeleteSkippedStatus"), string.Format(Text.Get("DeleteForceCleanNothing"), brokenApp.DisplayName));
+                continue;
+            }
+
+            await RunForceCleanAsync(brokenApp, forcePlan);
+        }
+
+        // 3. For any app whose official uninstaller refused or failed, offer Force Clean.
         foreach (var failedApp in failedApps)
         {
             if (_isClosing) break;
@@ -552,7 +592,11 @@ public partial class MainWindow
 
         if (cleaned && !_isClosing)
         {
-            await PromptAndCleanLeftoversAsync(new[] { app.Plan });
+            var planForLeftovers = string.IsNullOrWhiteSpace(app.Plan.InstallLocation) &&
+                                   !string.IsNullOrWhiteSpace(forcePlan.DedicatedInstallFolder)
+                ? app.Plan with { InstallLocation = forcePlan.DedicatedInstallFolder }
+                : app.Plan;
+            await PromptAndCleanLeftoversAsync(new[] { planForLeftovers });
         }
     }
 

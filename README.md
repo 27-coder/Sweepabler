@@ -21,7 +21,7 @@ First run requests administrator access and prepares any missing WinGet, Git, Ch
 
 <p align="center"><img src="docs/media/interface-demo.gif" width="494" alt="Animated Sweepable’r interface demo: choose an update and cycle through Update, Delete, Patch, and Backup"></p>
 
-The screenshot and demo use the actual app interface with installed-app versions checked read-only. The demo shows selection and wardrobe navigation; no updates were installed. **Patch and Backup are development previews**, with their action buttons disabled.
+The screenshot and demo use the actual app interface with installed-app versions checked read-only. The demo shows selection and wardrobe navigation; no updates were installed. **Backup is a development preview**, with its action buttons disabled.
 
 ## What it does
 
@@ -30,12 +30,13 @@ The screenshot and demo use the actual app interface with installed-app versions
 - Groups related apps, such as Python, Anaconda, and Miniconda, while keeping their versions and selections separate.
 - Keeps chosen apps out of updates through **Pirate Lover!**.
 - Reviews and removes chosen apps (via Scoop, Chocolatey, MSI, WinGet, or official uninstallers), recommends leftover folders, broken shortcuts, and registry keys to review afterwards (backing up registry keys to `.reg` first), offers Force Clean for broken uninstallers, and finds largest/likely-junk files with Recycle Bin by default plus locked-file and delete-on-restart handling.
+- Reviews and locks off Windows telemetry (policies, services, and scheduled tasks), Copilot, Recall, Edge reinstall/background bloat (keeping WebView2 intact), OneDrive, ads, and buried Windows freedom/optimization controls with `.reg` backups, drift detection, and one-click undo, plus removes selected built-in Windows bloat apps.
 - Checks downloaded installers and keeps a local update and cleanup history.
 - Updates itself from this repository through **Sweep the Sweepable’r**.
 
 The app is available in Turkish and English. There’s also a small broom assistant you can move, resize, or close.
 
-Click the small red wardrobe in the top-right corner to cycle through **Update → Delete → Patch → Backup**. Update keeps the existing updater controls, and Delete lets you review installed apps or largest files before cleanup. Patch and Backup currently show planned features with disabled action buttons.
+Click the small red wardrobe in the top-right corner to cycle through **Update → Delete → Patch → Backup**. Update keeps the existing updater controls, Delete lets you review installed apps or largest files before cleanup, and Patch inspects and locks off Windows telemetry, bloat apps, and hidden system controls with backups and undo. Backup currently shows planned features with disabled action buttons.
 
 ## Running it
 
@@ -47,11 +48,11 @@ Press **Detect geezer's** to scan, pick the apps you want, then press **Sweep!**
 
 **Detect geezer's** also checks this repo for a Sweepable’r update, including development releases. Sweepable’r stays out of the normal app list; the **Sweep the Sweepable’r** text turns green when a verified newer release is available. Clicking that button verifies the download, closes the app, replaces the current copy, and opens it again. **Delete Sweepable’r** asks for confirmation and removes that portable EXE; your saved data and installed tools stay.
 
-The current stable release is **1.2.6**, and the latest development pre-release is **1.3.0-dev**. The app is still in development and the EXE is unsigned, so Windows may show a warning when you open it.
+The current stable release is **1.3.0**. The app is still in development and the EXE is unsigned, so Windows may show a warning when you open it.
 
 ## What’s next
 
-More supported apps, backups, cleanup previews, file shredding, and Windows options such as Copilot and Edge controls. These are plans; they aren’t part of the app yet.
+More supported apps, backups, and secure file shredding. These are plans; they aren’t part of the app yet.
 
 ## Why Sweepable’r?
 

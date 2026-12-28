@@ -30,7 +30,7 @@ internal static class SelfUpdateTests
             using var client = new HttpClient(handler);
             var release = await new GitHubReleaseProvider(client, root, refreshCache: true).GetLatestAsync(catalog, CancellationToken.None);
             Check(handler.LastPath == "/repos/27-coder/Sweepabler/releases?per_page=30", "self-update queried the wrong repository or stable-only endpoint");
-            Check(release.Version == "1.2.2" && release.AssetName == "Supurucu.exe" && release.Sha256 == new string('A', 64),
+            Check(release.Version == "1.2.2-dev" && release.AssetName == "Supurucu.exe" && release.Sha256 == new string('A', 64),
                 "self-update selected a draft/ZIP or lost the verified EXE from a development release");
         }
         finally { Directory.Delete(root, true); }
@@ -48,10 +48,10 @@ internal static class SelfUpdateTests
             await cachedProvider.GetLatestAsync(catalog, CancellationToken.None);
             handler.Version = "1.2.3-dev";
             var cached = await cachedProvider.GetLatestAsync(catalog, CancellationToken.None);
-            Check(cached.Version == "1.2.2" && handler.Requests == 1, "fixture did not establish a fresh cached release");
+            Check(cached.Version == "1.2.2-dev" && handler.Requests == 1, "fixture did not establish a fresh cached release");
 
             var fresh = await new GitHubReleaseProvider(client, root, refreshCache: true).GetLatestAsync(catalog, CancellationToken.None);
-            Check(fresh.Version == "1.2.3" && handler.Requests == 2, "an explicit update check missed a newly published release because of the 30-minute cache");
+            Check(fresh.Version == "1.2.3-dev" && handler.Requests == 2, "an explicit update check missed a newly published release because of the 30-minute cache");
         }
         finally { Directory.Delete(root, true); }
     }

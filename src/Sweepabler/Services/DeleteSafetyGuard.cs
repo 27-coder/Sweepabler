@@ -78,6 +78,21 @@ public static class DeleteSafetyGuard
         "Startup"
     };
 
+    private static readonly HashSet<string> ProtectedStartMenuFolders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Startup",
+        "Administrative Tools",
+        "Windows Administrative Tools",
+        "Accessories",
+        "Windows Accessories",
+        "System Tools",
+        "Windows System",
+        "Windows PowerShell",
+        "Maintenance",
+        "Accessibility",
+        "Windows Ease of Access"
+    };
+
     public static bool IsProtectedSystemPath(string path, string? selfExecutablePath = null)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -209,7 +224,8 @@ public static class DeleteSafetyGuard
             throw new InvalidOperationException(LocalizationService.Current.Get("DeleteBlockedOutsideRoot"));
         }
 
-        if (IsProtectedSystemPath(fullFile, selfExecutablePath))
+        if (IsProtectedSystemPath(fullFile, selfExecutablePath) &&
+            !IsAllowedStartMenuShortcutPath(fullFile, fullRoot))
         {
             throw new InvalidOperationException(LocalizationService.Current.Get("DeleteBlockedProtected"));
         }
@@ -224,34 +240,182 @@ public static class DeleteSafetyGuard
             throw new FileNotFoundException(LocalizationService.Current.Get("DeleteFileMissing"), fullFile);
         }
 
-        // Never delete a symbolic link or reparse point file.
+        // Never delete a symbolic link or reparse point file, or any file beneath a linked ancestor.
         if ((File.GetAttributes(fullFile) & FileAttributes.ReparsePoint) != 0)
         {
             throw new InvalidOperationException(LocalizationService.Current.Get("DeleteBlockedReparsePoint"));
         }
 
-        // Reject if the approved root itself is a junction or symbolic link.
-        var rootInfo = new DirectoryInfo(fullRoot);
-        if (rootInfo.Exists && rootInfo.LinkTarget is not null)
-        {
-            throw new InvalidOperationException(LocalizationService.Current.Get("DeleteBlockedReparsePoint"));
-        }
-
-        // Walk every intermediate directory strictly inside approvedRoot and reject any reparse point.
-        var current = Path.GetDirectoryName(fullFile);
-        while (!string.IsNullOrEmpty(current) &&
-               current.Length > fullRoot.Length &&
-               current.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-        {
-            if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-            {
-                throw new InvalidOperationException(LocalizationService.Current.Get("DeleteBlockedReparsePoint"));
-            }
-
-            current = Path.GetDirectoryName(current);
-        }
+        RejectAncestorReparsePoints(Path.GetDirectoryName(fullFile));
 
         return fullFile;
+    }
+
+    /// <summary>
+    /// Allows removing an individual .lnk shortcut strictly inside Windows Start Menu Programs
+    /// when the caller explicitly scoped approvedRoot to that Start Menu Programs folder.
+    /// Keeps all other ProgramData and AppData\Roaming\Microsoft paths unconditionally protected.
+    /// </summary>
+    public static bool IsAllowedStartMenuShortcutPath(string filePath, string approvedRoot)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) ||
+            string.IsNullOrWhiteSpace(approvedRoot) ||
+            !filePath.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        string fullFile;
+        string fullRoot;
+        try
+        {
+            fullFile = Path.GetFullPath(filePath);
+            fullRoot = Path.GetFullPath(approvedRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+        catch
+        {
+            return false;
+        }
+
+        if (!fullFile.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        foreach (var startMenuProgramsRoot in GetStartMenuProgramsRoots())
+        {
+            if (IsSameOrInside(fullRoot, startMenuProgramsRoot) &&
+                fullFile.StartsWith(startMenuProgramsRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// After deleting a broken Start Menu shortcut inside a dedicated app subfolder
+    /// (e.g. Start Menu\Programs\MyApp\MyApp.lnk), removes that subfolder if it is now empty
+    /// and is not a protected Windows Start Menu folder or reparse point.
+    /// </summary>
+    public static void TryRemoveEmptyStartMenuSubfolder(string deletedShortcutPath, string approvedRoot)
+    {
+        if (!IsAllowedStartMenuShortcutPath(deletedShortcutPath, approvedRoot))
+        {
+            return;
+        }
+
+        try
+        {
+            var startMenuRoots = GetStartMenuProgramsRoots().ToList();
+            var current = Path.GetDirectoryName(Path.GetFullPath(deletedShortcutPath))?
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+            while (!string.IsNullOrWhiteSpace(current) && Directory.Exists(current))
+            {
+                var strictlyInsideStartMenu = startMenuRoots.Any(root =>
+                    current.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+                if (!strictlyInsideStartMenu)
+                {
+                    break;
+                }
+
+                var folderName = Path.GetFileName(current);
+                if (string.IsNullOrWhiteSpace(folderName) ||
+                    ProtectedStartMenuFolders.Contains(folderName) ||
+                    IsSharedVendorDirectoryName(folderName))
+                {
+                    break;
+                }
+
+                RejectAncestorReparsePoints(current);
+                if (!Directory.EnumerateFileSystemEntries(current).Any())
+                {
+                    Directory.Delete(current, recursive: false);
+                    current = Path.GetDirectoryName(current)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                }
+                else
+                {
+                    break;
+                }
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup of an already-empty subfolder; never fails the shortcut deletion.
+        }
+    }
+
+    public static bool IsSharedOrProtectedContainerDirectory(string directoryPath)
+    {
+        if (string.IsNullOrWhiteSpace(directoryPath))
+        {
+            return true;
+        }
+
+        string fullDir;
+        try
+        {
+            fullDir = Path.GetFullPath(directoryPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+        catch
+        {
+            return true;
+        }
+
+        var root = Path.GetPathRoot(fullDir);
+        if (string.IsNullOrWhiteSpace(root))
+        {
+            return true;
+        }
+
+        var trimmedRoot = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.Equals(fullDir, trimmedRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var windowsDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        if (!string.IsNullOrWhiteSpace(windowsDir) && IsSameOrInside(fullDir, windowsDir))
+        {
+            return true;
+        }
+
+        var relativeToDrive = fullDir.Length > root.Length ? fullDir[root.Length..] : string.Empty;
+        var segments = relativeToDrive.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0)
+        {
+            return true;
+        }
+
+        var topSegment = segments[0];
+        if (topSegment.Equals("Windows", StringComparison.OrdinalIgnoreCase) ||
+            topSegment.Equals("$Recycle.Bin", StringComparison.OrdinalIgnoreCase) ||
+            topSegment.Equals("System Volume Information", StringComparison.OrdinalIgnoreCase) ||
+            topSegment.Equals("Recovery", StringComparison.OrdinalIgnoreCase) ||
+            topSegment.Equals("Boot", StringComparison.OrdinalIgnoreCase) ||
+            topSegment.Equals("PerfLogs", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        // Single-segment system containers like C:\Program Files or C:\Users.
+        if (segments.Length == 1 && ProtectedDriveRootFolders.Contains(topSegment))
+        {
+            return true;
+        }
+
+        foreach (var forbidden in GetForbiddenDedicatedDirectories())
+        {
+            if (string.Equals(fullDir, forbidden, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        var leaf = Path.GetFileName(fullDir);
+        return IsSharedVendorDirectoryName(leaf);
     }
 
     public static bool IsSharedVendorDirectoryName(string folderName)
@@ -366,13 +530,72 @@ public static class DeleteSafetyGuard
             throw new DirectoryNotFoundException(LocalizationService.Current.Get("DeleteFileMissing"));
         }
 
-        var dirInfo = new DirectoryInfo(fullDir);
-        if ((dirInfo.Attributes & FileAttributes.ReparsePoint) != 0 || dirInfo.LinkTarget is not null)
-        {
-            throw new InvalidOperationException(LocalizationService.Current.Get("DeleteBlockedReparsePoint"));
-        }
+        // Reject if the target folder itself OR any ancestor directory is a junction or symlink.
+        RejectAncestorReparsePoints(fullDir);
 
         return fullDir;
+    }
+
+    private static void RejectAncestorReparsePoints(string? directoryPath)
+    {
+        if (string.IsNullOrWhiteSpace(directoryPath))
+        {
+            return;
+        }
+
+        var current = Path.GetFullPath(directoryPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var root = Path.GetPathRoot(current)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        while (!string.IsNullOrEmpty(current) &&
+               !string.Equals(current, root, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var info = new DirectoryInfo(current);
+                if (info.Exists && ((info.Attributes & FileAttributes.ReparsePoint) != 0 || info.LinkTarget is not null))
+                {
+                    throw new InvalidOperationException(LocalizationService.Current.Get("DeleteBlockedReparsePoint"));
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                throw;
+            }
+            catch (DirectoryNotFoundException)
+            {
+            }
+
+            var parent = Path.GetDirectoryName(current);
+            if (string.IsNullOrEmpty(parent) || string.Equals(parent, current, StringComparison.OrdinalIgnoreCase))
+            {
+                break;
+            }
+
+            current = parent.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+    }
+
+    private static IEnumerable<string> GetStartMenuProgramsRoots()
+    {
+        foreach (var raw in new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.Programs),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms)
+        })
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            string normalized;
+            try
+            {
+                normalized = Path.GetFullPath(raw).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            }
+            catch
+            {
+                continue;
+            }
+
+            yield return normalized;
+        }
     }
 
     private static IEnumerable<string> GetForbiddenDedicatedDirectories()

@@ -42,41 +42,22 @@ public sealed class AppForceCleaner
     public static ForceCleanPlan BuildPlan(
         AppRemovalPlan app,
         IReadOnlyList<InstalledApp> allInstalledApps,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<RegistryKeyReference, bool>? keyExists = null)
     {
         var otherApps = allInstalledApps
             .Where(other => !string.Equals(other.RegistryPath, app.RegistryPath, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        string? dedicatedFolder = null;
-        long folderSize = 0;
-        var skippedShared = false;
+        var dedicatedFolder = AppLeftoverScanner.TryResolveDedicatedInstallFolder(app, otherApps, out var skippedShared);
+        long folderSize = !string.IsNullOrWhiteSpace(dedicatedFolder)
+            ? AppLeftoverScanner.MeasureDirectorySizeSafe(dedicatedFolder, cancellationToken)
+            : 0;
 
-        if (!string.IsNullOrWhiteSpace(app.InstallLocation))
-        {
-            var expanded = Environment.ExpandEnvironmentVariables(app.InstallLocation.Trim().Trim('"'));
-            try
-            {
-                var validated = DeleteSafetyGuard.ValidateDedicatedAppDirectory(expanded);
-                if (AppLeftoverScanner.IsSharedWithRemainingApp(validated, otherApps))
-                {
-                    skippedShared = true;
-                }
-                else
-                {
-                    dedicatedFolder = validated;
-                    folderSize = AppLeftoverScanner.MeasureDirectorySizeSafe(validated, cancellationToken);
-                }
-            }
-            catch
-            {
-                // Protected, missing, or non-dedicated path — intentionally not touched.
-            }
-        }
-
+        var checkKeyExists = keyExists ?? RegistryCleanupService.KeyExists;
         RegistryKeyReference? regKey = null;
         if (RegistryCleanupService.TryParseInstalledAppRegistryPath(app.RegistryPath, out var parsed) &&
-            RegistryCleanupService.KeyExists(parsed))
+            checkKeyExists(parsed))
         {
             regKey = parsed;
         }

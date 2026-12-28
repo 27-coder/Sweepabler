@@ -5,6 +5,41 @@ namespace ProperAppUpdater.Services;
 
 public static class RunningAppGuard
 {
+    private static readonly HashSet<string> SharedSystemExecutables = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "msiexec.exe",
+        "rundll32.exe",
+        "cmd.exe",
+        "powershell.exe",
+        "pwsh.exe",
+        "explorer.exe",
+        "wscript.exe",
+        "cscript.exe",
+        "mshta.exe",
+        "regsvr32.exe"
+    };
+
+    // Multi-instance runtimes/shells that should only be matched by exact dedicated
+    // install directory, never by a generic process-name fallback alone.
+    private static readonly HashSet<string> SharedRuntimeProcessNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "python",
+        "pythonw",
+        "java",
+        "javaw",
+        "node",
+        "dotnet",
+        "ruby",
+        "perl",
+        "pwsh",
+        "powershell",
+        "cmd",
+        "conhost",
+        "wsl",
+        "bash",
+        "sh"
+    };
+
     public static string FindBlockingProcess(UpdateCandidateViewModel candidate)
     {
         var processes = FindBlockingProcesses(candidate);
@@ -24,8 +59,8 @@ public static class RunningAppGuard
     /// <summary>
     /// Returns the live processes that belong to this candidate's installed app and
     /// would block its installer. The caller owns the returned processes and must
-    /// dispose them (TryForceCloseAsync does this for you). Süpürücü's own process is
-    /// never included.
+    /// dispose them (TryForceCloseAsync does this for you). Süpürücü's own process
+    /// and critical Windows system processes are never included.
     /// </summary>
     public static IReadOnlyList<Process> FindBlockingProcesses(UpdateCandidateViewModel candidate)
     {
@@ -42,10 +77,9 @@ public static class RunningAppGuard
         string displayIcon,
         string uninstallString)
     {
-        var installLocation = NormalizeDirectory(installLocationPath);
-        var iconPath = NormalizeFile(AppPathResolver.ExtractExecutablePath(displayIcon));
-        var uninstallPath = NormalizeFile(AppPathResolver.ExtractExecutablePath(uninstallString));
-        var candidateName = AppMatcher.Normalize(displayName);
+        var installLocation = NormalizeDedicatedDirectory(installLocationPath);
+        var iconPath = NormalizeAppExecutable(AppPathResolver.ExtractExecutablePath(displayIcon));
+        var uninstallPath = NormalizeAppExecutable(AppPathResolver.ExtractExecutablePath(uninstallString));
         var currentProcessId = Environment.ProcessId;
 
         var matches = new List<Process>();
@@ -54,8 +88,28 @@ public static class RunningAppGuard
             var keep = false;
             try
             {
-                keep = process.Id != currentProcessId &&
-                       IsBlockingMatch(process, installLocation, iconPath, uninstallPath, candidateName);
+                if (process.Id != currentProcessId &&
+                    !FileLockInspector.IsCriticalOrSelfProcess(process.Id, process.ProcessName))
+                {
+                    string? processPath = null;
+                    try
+                    {
+                        processPath = process.MainModule?.FileName;
+                    }
+                    catch
+                    {
+                        // Protected system processes deny MainModule; handled safely below.
+                    }
+
+                    keep = IsBlockingMatch(
+                        process.Id,
+                        process.ProcessName,
+                        processPath,
+                        displayName,
+                        installLocation,
+                        iconPath,
+                        uninstallPath);
+                }
             }
             catch
             {
@@ -115,49 +169,88 @@ public static class RunningAppGuard
         }
     }
 
-    private static bool IsBlockingMatch(
-        Process process,
-        string installLocation,
-        string iconPath,
-        string uninstallPath,
-        string candidateName)
+    internal static bool IsBlockingMatch(
+        int processId,
+        string rawProcessName,
+        string? processPath,
+        string displayName,
+        string normalizedInstallLocation,
+        string normalizedIconPath,
+        string normalizedUninstallPath)
     {
-        string? processPath = null;
-        try
+        if (FileLockInspector.IsCriticalOrSelfProcess(processId, rawProcessName))
         {
-            processPath = process.MainModule?.FileName;
-        }
-        catch
-        {
-            // Some system processes deny MainModule; those cannot be this app's installer target.
+            return false;
         }
 
-        if (!string.IsNullOrWhiteSpace(processPath))
+        var hasProcessPath = !string.IsNullOrWhiteSpace(processPath);
+        if (hasProcessPath)
         {
-            var normalizedProcessPath = Path.GetFullPath(processPath);
-            if (!string.IsNullOrWhiteSpace(installLocation) &&
-                normalizedProcessPath.StartsWith(installLocation, StringComparison.OrdinalIgnoreCase))
+            string normalizedProcessPath;
+            try
             {
-                return true;
+                normalizedProcessPath = Path.GetFullPath(processPath!);
+            }
+            catch
+            {
+                normalizedProcessPath = string.Empty;
             }
 
-            if (!string.IsNullOrWhiteSpace(iconPath) &&
-                string.Equals(normalizedProcessPath, iconPath, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(normalizedProcessPath))
             {
-                return true;
-            }
+                if (!string.IsNullOrWhiteSpace(normalizedInstallLocation) &&
+                    normalizedProcessPath.StartsWith(normalizedInstallLocation, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
 
-            if (!string.IsNullOrWhiteSpace(uninstallPath) &&
-                string.Equals(normalizedProcessPath, uninstallPath, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
+                if (!string.IsNullOrWhiteSpace(normalizedIconPath) &&
+                    string.Equals(normalizedProcessPath, normalizedIconPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                if (!string.IsNullOrWhiteSpace(normalizedUninstallPath) &&
+                    string.Equals(normalizedProcessPath, normalizedUninstallPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                // We know the app's dedicated install folder AND we know this process runs
+                // from a completely different location — do not fall through to a name guess.
+                if (!string.IsNullOrWhiteSpace(normalizedInstallLocation))
+                {
+                    return false;
+                }
             }
         }
 
-        var processName = AppMatcher.Normalize(process.ProcessName);
-        return candidateName.Length >= 6 &&
-               (processName.Equals(candidateName, StringComparison.OrdinalIgnoreCase) ||
-                candidateName.StartsWith(processName, StringComparison.OrdinalIgnoreCase) && processName.Length >= 6);
+        var processName = AppMatcher.Normalize(rawProcessName);
+        if (processName.Length < 6 || SharedRuntimeProcessNames.Contains(processName))
+        {
+            return false;
+        }
+
+        var cleanDisplayName = AppLeftoverScanner.StripVersionNoise(displayName);
+        var normalizedDisplay = AppMatcher.Normalize(cleanDisplayName);
+        if (normalizedDisplay.Length < 6)
+        {
+            return false;
+        }
+
+        if (processName.Equals(normalizedDisplay, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        // Only allow a token-boundary match on the first word of the display name
+        // (e.g. "Signal Desktop" -> "signal"), never arbitrary mid-word substring prefixes.
+        var firstToken = cleanDisplayName
+            .Split([' ', '-', '_', '.'], StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault() ?? string.Empty;
+        var normalizedFirstToken = AppMatcher.Normalize(firstToken);
+        return normalizedFirstToken.Length >= 6 &&
+               processName.Equals(normalizedFirstToken, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool HasExitedSafe(Process process)
@@ -172,23 +265,76 @@ public static class RunningAppGuard
         }
     }
 
-    private static string NormalizeDirectory(string value)
+    internal static string NormalizeDedicatedDirectory(string value, Func<string, bool>? directoryExists = null)
     {
-        if (string.IsNullOrWhiteSpace(value) || !Directory.Exists(value))
+        if (string.IsNullOrWhiteSpace(value))
         {
             return string.Empty;
         }
 
-        var fullPath = Path.GetFullPath(value);
-        return fullPath.EndsWith(Path.DirectorySeparatorChar)
-            ? fullPath
-            : fullPath + Path.DirectorySeparatorChar;
+        var expanded = Environment.ExpandEnvironmentVariables(value.Trim().Trim('"'));
+        if (string.IsNullOrWhiteSpace(expanded))
+        {
+            return string.Empty;
+        }
+
+        var exists = directoryExists ?? Directory.Exists;
+        if (!exists(expanded) || DeleteSafetyGuard.IsSharedOrProtectedContainerDirectory(expanded))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var fullPath = Path.GetFullPath(expanded);
+            return fullPath.EndsWith(Path.DirectorySeparatorChar)
+                ? fullPath
+                : fullPath + Path.DirectorySeparatorChar;
+        }
+        catch
+        {
+            return string.Empty;
+        }
     }
 
-    private static string NormalizeFile(string value)
+    internal static string NormalizeAppExecutable(string value, Func<string, bool>? fileExists = null)
     {
-        return string.IsNullOrWhiteSpace(value) || !File.Exists(value)
-            ? string.Empty
-            : Path.GetFullPath(value);
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        var expanded = Environment.ExpandEnvironmentVariables(value.Trim().Trim('"'));
+        var exists = fileExists ?? File.Exists;
+        if (string.IsNullOrWhiteSpace(expanded) || !exists(expanded))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var fullPath = Path.GetFullPath(expanded);
+            var exeName = Path.GetFileName(fullPath);
+            if (SharedSystemExecutables.Contains(exeName))
+            {
+                return string.Empty;
+            }
+
+            var windowsDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            if (!string.IsNullOrWhiteSpace(windowsDir))
+            {
+                var fullWindows = Path.GetFullPath(windowsDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                if (fullPath.StartsWith(fullWindows, StringComparison.OrdinalIgnoreCase))
+                {
+                    return string.Empty;
+                }
+            }
+
+            return fullPath;
+        }
+        catch
+        {
+            return string.Empty;
+        }
     }
 }

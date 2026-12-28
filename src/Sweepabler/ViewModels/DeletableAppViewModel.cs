@@ -47,6 +47,7 @@ public sealed class DeletableAppViewModel : ObservableObject
         AppRemovalMethod.Msi => "MSI",
         AppRemovalMethod.QuietRegistry => LocalizationService.Current.Get("DeleteMethodQuiet"),
         AppRemovalMethod.Registry => LocalizationService.Current.Get("DeleteMethodUninstaller"),
+        AppRemovalMethod.ForceCleanOnly => LocalizationService.Current.Get("DeleteMethodBroken"),
         _ => string.Empty
     };
 

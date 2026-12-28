@@ -9,7 +9,8 @@ public enum AppRemovalMethod
     Msi,
     QuietRegistry,
     WinGet,
-    Registry
+    Registry,
+    ForceCleanOnly
 }
 
 public sealed record AppRemovalPlan(
@@ -85,7 +86,16 @@ public static class AppRemovalPlanner
             var parsedCommand = UninstallCommandParser.TryParse(app, checkExists);
 
             var resolved = ResolveMethod(matchedPkg, parsedCommand);
-            if (resolved is null)
+            AppRemovalMethod method;
+            if (resolved is not null)
+            {
+                method = resolved.Value.Method;
+            }
+            else if (CanForceCleanRegistryEntry(app, filteredRegistry))
+            {
+                method = AppRemovalMethod.ForceCleanOnly;
+            }
+            else
             {
                 continue;
             }
@@ -105,7 +115,7 @@ public static class AppRemovalPlanner
                 QuietUninstallString: app.QuietUninstallString,
                 RegistryPath: app.RegistryPath,
                 EstimatedSizeBytes: app.EstimatedSizeBytes,
-                Method: resolved.Value.Method,
+                Method: method,
                 PackageProvider: matchedPkg?.Provider ?? string.Empty,
                 PackageId: matchedPkg?.PackageId ?? string.Empty,
                 ParsedCommand: parsedCommand,
@@ -209,6 +219,29 @@ public static class AppRemovalPlanner
             return (AppRemovalMethod.Registry, parsed.IsSilent);
 
         return null;
+    }
+
+    private static bool CanForceCleanRegistryEntry(InstalledApp app, IReadOnlyList<InstalledApp> allRegistryApps)
+    {
+        if (RegistryCleanupService.TryParseInstalledAppRegistryPath(app.RegistryPath, out _))
+        {
+            return true;
+        }
+
+        var otherApps = allRegistryApps
+            .Where(other => !ReferenceEquals(other, app) &&
+                            !string.Equals(other.RegistryPath, app.RegistryPath, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var dedicatedFolder = AppLeftoverScanner.TryResolveDedicatedInstallFolder(
+            app.DisplayName,
+            app.InstallLocation,
+            app.DisplayIcon,
+            app.UninstallString,
+            string.Empty,
+            otherApps,
+            out _);
+        return !string.IsNullOrWhiteSpace(dedicatedFolder);
     }
 
     private static InstalledPackageInfo? FindMatchingPackage(

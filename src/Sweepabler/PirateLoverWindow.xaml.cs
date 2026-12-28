@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows;
 using ProperAppUpdater.Services;
 using ProperAppUpdater.ViewModels;
@@ -9,12 +10,18 @@ public partial class PirateLoverWindow : Window
 {
     private readonly InstalledAppScanner _scanner = new();
     private readonly UnsupportedIgnoreService _ignoreService = new();
+    private readonly CancellationTokenSource _cts = new();
+    private bool _loaded;
+    private bool _isSaving;
 
     public PirateLoverWindow()
     {
         InitializeComponent();
         DataContext = this;
+        IgnoreButton.IsEnabled = false;
         ApplyLocalization();
+        Closing += OnWindowClosing;
+        Closed += (_, _) => _cts.Dispose();
     }
 
     public ObservableCollection<IgnoreAppViewModel> Apps { get; } = new();
@@ -30,28 +37,49 @@ public partial class PirateLoverWindow : Window
         StatusText.Text = text.Get("AllAppsLoading");
     }
 
+    private void OnWindowClosing(object? sender, CancelEventArgs e)
+    {
+        _cts.Cancel();
+    }
+
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        var ignored = (await _ignoreService.LoadAsync(CancellationToken.None))
-            .Select(AppMatcher.Normalize)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        Apps.Clear();
-        var installedApps = await Task.Run(_scanner.Scan);
-        var distinctApps = SelectDistinctApps(installedApps);
-
-        foreach (var app in distinctApps)
+        try
         {
-            Apps.Add(new IgnoreAppViewModel
-            {
-                DisplayName = app.DisplayName,
-                DisplayVersion = app.DisplayVersion,
-                Publisher = app.Publisher,
-                IsSelected = ignored.Contains(AppMatcher.Normalize(app.DisplayName))
-            });
-        }
+            var token = _cts.Token;
+            var ignored = (await _ignoreService.LoadAsync(token))
+                .Select(AppMatcher.Normalize)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        StatusText.Text = string.Empty;
+            var installedApps = await Task.Run(_scanner.Scan, token);
+            token.ThrowIfCancellationRequested();
+
+            Apps.Clear();
+            var distinctApps = SelectDistinctApps(installedApps);
+
+            foreach (var app in distinctApps)
+            {
+                Apps.Add(new IgnoreAppViewModel
+                {
+                    DisplayName = app.DisplayName,
+                    DisplayVersion = app.DisplayVersion,
+                    Publisher = app.Publisher,
+                    IsSelected = ignored.Contains(AppMatcher.Normalize(app.DisplayName))
+                });
+            }
+
+            _loaded = true;
+            IgnoreButton.IsEnabled = true;
+            StatusText.Text = string.Empty;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            CrashLogger.Log(exception);
+            StatusText.Text = exception.Message;
+        }
     }
 
     internal static IReadOnlyList<ProperAppUpdater.Models.InstalledApp> SelectDistinctApps(
@@ -68,13 +96,39 @@ public partial class PirateLoverWindow : Window
 
     private async void IgnoreButton_Click(object sender, RoutedEventArgs e)
     {
-        var selected = Apps
-            .Where(app => app.IsSelected)
-            .Select(app => app.DisplayName)
-            .ToList();
+        if (!_loaded || _isSaving)
+        {
+            return;
+        }
 
-        var saved = await _ignoreService.ReplaceAsync(selected, CancellationToken.None);
-        StatusText.Text = string.Format(LocalizationService.Current.Get("IgnoredSaved"), saved);
+        _isSaving = true;
+        IgnoreButton.IsEnabled = false;
+        try
+        {
+            var selected = Apps
+                .Where(app => app.IsSelected)
+                .Select(app => app.DisplayName)
+                .ToList();
+
+            var saved = await _ignoreService.ReplaceAsync(selected, _cts.Token);
+            StatusText.Text = string.Format(LocalizationService.Current.Get("IgnoredSaved"), saved);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            CrashLogger.Log(exception);
+            StatusText.Text = exception.Message;
+        }
+        finally
+        {
+            _isSaving = false;
+            if (_loaded && !_cts.IsCancellationRequested)
+            {
+                IgnoreButton.IsEnabled = true;
+            }
+        }
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e)

@@ -24,7 +24,7 @@ public partial class MainWindow
         DevelopmentBadgeText.Text = Text.Get("DeckPlanned");
         DevelopmentFooterText.Text = Text.Get("DeckPreviewFooter");
 
-        if (deck is WorkspaceDeck.Patch or WorkspaceDeck.Backup)
+        if (deck == WorkspaceDeck.Backup)
         {
             DeckTitleText.Text = Text.Get($"Deck{deck}Title");
             DeckDescriptionText.Text = Text.Get($"Deck{deck}Description");
@@ -36,6 +36,7 @@ public partial class MainWindow
         }
 
         RefreshDeleteLocalization();
+        RefreshPatchLocalization();
         ApplyDeck();
     }
 
@@ -44,18 +45,26 @@ public partial class MainWindow
         var deck = WorkspaceSwitcher.SelectedDeck;
         var isUpdate = deck == WorkspaceDeck.Update;
         var isDelete = deck == WorkspaceDeck.Delete;
-        var isPreview = !isUpdate && !isDelete;
+        var isPatch = deck == WorkspaceDeck.Patch;
+        var isPreview = !isUpdate && !isDelete && !isPatch;
 
         UpdateActions.Visibility = UpdatePage.Visibility = StatusText.Visibility = FooterText.Visibility =
             isUpdate ? Visibility.Visible : Visibility.Collapsed;
         DeleteActions.Visibility = DeletePage.Visibility = DeleteStatusText.Visibility = DeleteFooterText.Visibility =
             isDelete ? Visibility.Visible : Visibility.Collapsed;
+        PatchActions.Visibility = PatchPage.Visibility = PatchStatusText.Visibility = PatchFooterText.Visibility =
+            isPatch ? Visibility.Visible : Visibility.Collapsed;
         PreviewActions.Visibility = DevelopmentPage.Visibility = DeckStatusText.Visibility = DevelopmentFooterText.Visibility =
             isPreview ? Visibility.Visible : Visibility.Collapsed;
 
         // Window-scoped colors leave the broom assistant and all other windows alone.
         WorkspacePalette.ApplyDeckResources(Resources, deck);
         UpdateDeleteModeVisuals();
+        UpdatePatchModeVisuals();
+        if (isPatch)
+        {
+            _ = RefreshPatchUndoAvailabilityAsync();
+        }
     }
 
     private void AnimateDeckSwipe()
@@ -65,6 +74,7 @@ public partial class MainWindow
         {
             WorkspaceDeck.Update => [UpdateActions, UpdatePage],
             WorkspaceDeck.Delete => [DeleteActions, DeletePage],
+            WorkspaceDeck.Patch => [PatchActions, PatchPage],
             _ => [PreviewActions, DevelopmentPage]
         };
         foreach (var part in parts)

@@ -221,6 +221,9 @@
                             <TextBlock x:Name="DeleteStatusText" FontSize="11"
                                        Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
                                        Visibility="Collapsed" />
+                            <TextBlock x:Name="PatchStatusText" FontSize="11"
+                                       Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
+                                       Visibility="Collapsed" />
                             <TextBlock x:Name="DeckStatusText" FontSize="11"
                                        Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
                                        Visibility="Collapsed" />
@@ -264,6 +267,23 @@
                         Grid.Column="2"
                         Style="{StaticResource DeletePrimaryActionButton}"
                         Click="DeleteExecuteButton_Click"
+                        IsEnabled="False" />
+            </Grid>
+
+            <Grid x:Name="PatchActions" Grid.Row="1" Margin="0,12,0,10" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Button x:Name="PatchScanButton"
+                        Style="{StaticResource DeleteActionButton}"
+                        Click="PatchScanButton_Click" />
+                <Button x:Name="PatchExecuteButton"
+                        Grid.Column="2"
+                        Style="{StaticResource DeletePrimaryActionButton}"
+                        Click="PatchExecuteButton_Click"
                         IsEnabled="False" />
             </Grid>
 
@@ -686,6 +706,270 @@
                 </Grid>
             </Border>
 
+            <Border x:Name="PatchPage" Grid.Row="2" Visibility="Collapsed"
+                    Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                <Border.Resources>
+                    <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimDarkScrollBar}" />
+                </Border.Resources>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="28" />
+                        <RowDefinition Height="1" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="6,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="PatchControlsTabButton"
+                                    Style="{StaticResource CompactToolbarActiveButton}"
+                                    Click="PatchControlsTabButton_Click" />
+                            <Button x:Name="PatchAppsTabButton"
+                                    Margin="4,0,0,0"
+                                    Style="{StaticResource CompactToolbarButton}"
+                                    Click="PatchAppsTabButton_Click" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="PatchControlsTools"
+                                    Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <Button x:Name="PatchSelectDriftedButton"
+                                    Margin="0,0,4,0"
+                                    Visibility="Collapsed"
+                                    Foreground="{StaticResource JunkHintBrush}"
+                                    Style="{StaticResource CompactChipButton}"
+                                    Click="PatchSelectDriftedButton_Click" />
+                            <Button x:Name="PatchUndoButton"
+                                    Margin="0,0,4,0"
+                                    Visibility="Collapsed"
+                                    Foreground="{StaticResource JunkHintBrush}"
+                                    Style="{StaticResource CompactChipButton}"
+                                    Click="PatchUndoButton_Click" />
+                            <Button x:Name="PatchControlsFilterButton"
+                                    Style="{StaticResource CompactChipButton}"
+                                    Click="PatchControlsFilterButton_Click" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="PatchAppsTools"
+                                    Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed">
+                            <Grid Width="116" Height="20">
+                                <TextBox x:Name="PatchAppsSearchBox"
+                                         FontSize="10"
+                                         Padding="5,2,5,1"
+                                         VerticalContentAlignment="Center"
+                                         Background="{DynamicResource WindowBackgroundBrush}"
+                                         BorderBrush="{DynamicResource LineBrush}"
+                                         BorderThickness="1"
+                                         Foreground="{DynamicResource InkBrush}"
+                                         CaretBrush="{DynamicResource InkBrush}"
+                                         SelectionBrush="{DynamicResource PrimaryBrush}"
+                                         TextChanged="PatchAppsSearchBox_TextChanged" />
+                                <TextBlock x:Name="PatchSearchPlaceholderText"
+                                           FontSize="10"
+                                           Margin="7,0,5,0"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource MutedBrush}"
+                                           IsHitTestVisible="False" />
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Grid.Row="1" Background="{DynamicResource LineBrush}" />
+
+                    <Grid Grid.Row="2">
+                        <ListBox x:Name="PatchControlsList"
+                                 ItemsSource="{Binding FilteredPatchControls}"
+                                 BorderThickness="0" Padding="0"
+                                 Background="Transparent"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="Transparent" Padding="10,6" ToolTip="{Binding Summary}">
+                                        <Border.ContextMenu>
+                                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                <MenuItem Header="{Binding InspectMenuText}"
+                                                          Click="PatchControlInspectMenuItem_Click" />
+                                                <Separator />
+                                                <MenuItem Header="{Binding RevertMenuText}"
+                                                          IsEnabled="{Binding CanRevert}"
+                                                          Click="PatchControlRevertMenuItem_Click" />
+                                            </ContextMenu>
+                                        </Border.ContextMenu>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <CheckBox VerticalAlignment="Center"
+                                                      IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                                      IsEnabled="{Binding CanSelect}"
+                                                      Click="PatchItemCheckBox_Click" />
+
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource InkBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding ScopeSummary, Mode=OneWay}"
+                                                           FontSize="9.5"
+                                                           Foreground="{DynamicResource MutedBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding DriftHintText, Mode=OneWay}"
+                                                           FontSize="9.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource JunkHintBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Visibility="{Binding DriftWarningVisibility}" />
+                                                <TextBlock Text="{Binding CautionText, Mode=OneWay}"
+                                                           FontSize="9.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource JunkHintBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Visibility="{Binding ConflictVisibility}" />
+                                            </StackPanel>
+
+                                            <Border x:Name="ControlBadge"
+                                                    Grid.Column="2"
+                                                    Background="{DynamicResource BadgeBackgroundBrush}"
+                                                    BorderBrush="{DynamicResource BadgeBorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="7"
+                                                    Padding="7,2"
+                                                    Margin="8,0,0,0"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock x:Name="ControlBadgeText"
+                                                           Text="{Binding BadgeText, Mode=OneWay}"
+                                                           FontSize="10"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource BadgeForegroundBrush}" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsLockedOff}" Value="True">
+                                            <Setter TargetName="ControlBadgeText" Property="Foreground" Value="{StaticResource SelfUpdateAvailableBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsDrifted}" Value="True">
+                                            <Setter TargetName="ControlBadgeText" Property="Foreground" Value="{StaticResource JunkHintBrush}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <ListBox x:Name="PatchAppsList"
+                                 ItemsSource="{Binding FilteredPatchApps}"
+                                 Visibility="Collapsed"
+                                 BorderThickness="0" Padding="0"
+                                 Background="Transparent"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="Transparent" Padding="10,6" ToolTip="{Binding PackageDetail}">
+                                        <Border.ContextMenu>
+                                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                <MenuItem Header="{Binding CopyPackageMenuText}"
+                                                          Click="PatchAppCopyIdMenuItem_Click" />
+                                            </ContextMenu>
+                                        </Border.ContextMenu>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <CheckBox VerticalAlignment="Center"
+                                                      IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                                      IsEnabled="{Binding CanSelect}"
+                                                      Click="PatchItemCheckBox_Click" />
+
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DisplayName}"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource InkBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Description, Mode=OneWay}"
+                                                           FontSize="9.5"
+                                                           Foreground="{DynamicResource MutedBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding CautionText, Mode=OneWay}"
+                                                           FontSize="9.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource JunkHintBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Visibility="{Binding CautionVisibility}" />
+                                            </StackPanel>
+
+                                            <Border Grid.Column="2"
+                                                    Background="{DynamicResource BadgeBackgroundBrush}"
+                                                    BorderBrush="{DynamicResource BadgeBorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="7"
+                                                    Padding="7,2"
+                                                    Margin="8,0,0,0"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock x:Name="AppBadgeText"
+                                                           Text="{Binding BadgeText, Mode=OneWay}"
+                                                           FontSize="10"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource BadgeForegroundBrush}" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsRemoved}" Value="True">
+                                            <Setter TargetName="AppBadgeText" Property="Foreground" Value="{StaticResource SelfUpdateAvailableBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsSystemLocked}" Value="True">
+                                            <Setter TargetName="AppBadgeText" Property="Foreground" Value="{StaticResource JunkHintBrush}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <TextBlock x:Name="PatchEmptyText"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="22,0"
+                                   IsHitTestVisible="False" />
+                    </Grid>
+                </Grid>
+            </Border>
+
             <Border x:Name="DevelopmentPage" Grid.Row="2" Visibility="Collapsed"
                     Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
                     BorderThickness="1" CornerRadius="8" Padding="12,10">
@@ -716,6 +1000,10 @@
                     </TextBlock.ContextMenu>
                 </TextBlock>
                 <TextBlock x:Name="DeleteFooterText" FontSize="10"
+                           Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Visibility="Collapsed"
+                           ContextMenu="{Binding ContextMenu, ElementName=FooterText}" />
+                <TextBlock x:Name="PatchFooterText" FontSize="10"
                            Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Visibility="Collapsed"
                            ContextMenu="{Binding ContextMenu, ElementName=FooterText}" />

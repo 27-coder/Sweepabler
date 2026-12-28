@@ -101,6 +101,13 @@ internal static class DeleteFeatureTests
             new InstalledApp { DisplayName = "Locked Component", DisplayVersion = "1.0", NoRemove = true, UninstallString = $"\"{existingExe}\"" },
             new InstalledApp { DisplayName = "KB Patch", DisplayVersion = "1.0", ParentKeyName = "ParentApp", UninstallString = $"\"{existingExe}\"" },
             new InstalledApp { DisplayName = "Broken Entry", DisplayVersion = "1.0", UninstallString = @"C:\Missing\gone.exe" },
+            new InstalledApp
+            {
+                DisplayName = "Orphaned Broken App",
+                DisplayVersion = "2.0",
+                UninstallString = @"C:\Missing\deleted-unins.exe",
+                RegistryPath = @"LocalMachine\Registry64\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\OrphanedBrokenApp"
+            },
             // Duplicate same app+version: richer entry with QuietUninstallString and size should win.
             new InstalledApp { DisplayName = "7-Zip", DisplayVersion = "24.09", UninstallString = $"\"{existingExe}\"" },
             new InstalledApp
@@ -146,8 +153,12 @@ internal static class DeleteFeatureTests
         Check(plans.All(p => !p.DisplayName.Equals("Süpürücü", StringComparison.OrdinalIgnoreCase)), "self app appeared in removal list");
         Check(plans.All(p => p.DisplayName != "Locked Component"), "NoRemove app appeared in removal list");
         Check(plans.All(p => p.DisplayName != "KB Patch"), "ParentKeyName patch appeared in removal list");
-        Check(plans.All(p => p.DisplayName != "Broken Entry"), "unexecutable entry appeared in removal list");
+        Check(plans.All(p => p.DisplayName != "Broken Entry"), "unexecutable entry with no force-clean target appeared in removal list");
         Check(plans.All(p => p.DisplayName != "Injected"), "unsafe package id survived planning");
+
+        var orphaned = plans.Single(p => p.DisplayName == "Orphaned Broken App");
+        Check(orphaned.Method == AppRemovalMethod.ForceCleanOnly,
+            "broken uninstaller with valid Uninstall registry key was not surfaced as ForceCleanOnly");
 
         var sevenZip = plans.Single(p => p.DisplayName == "7-Zip");
         Check(sevenZip.Method == AppRemovalMethod.QuietRegistry && sevenZip.EstimatedSizeBytes == 5_000_000,
@@ -235,6 +246,43 @@ internal static class DeleteFeatureTests
                 "file behind NTFS junction was accepted for deletion");
             ExpectThrows(() => DeleteSafetyGuard.ValidateFileForDeletion(throughJunction, junction),
                 "junction as approved root was accepted");
+
+            // File nested inside a subdirectory under an ancestor junction also fails.
+            var nestedUnderOutside = Path.Combine(outside, "DeepApp");
+            Directory.CreateDirectory(nestedUnderOutside);
+            var nestedOutsideFile = Path.Combine(nestedUnderOutside, "nested.bin");
+            await File.WriteAllBytesAsync(nestedOutsideFile, new byte[64]);
+            var nestedThroughJunctionDir = Path.Combine(junction, "DeepApp");
+            var nestedThroughJunctionFile = Path.Combine(nestedThroughJunctionDir, "nested.bin");
+            ExpectThrows(() => DeleteSafetyGuard.ValidateFileForDeletion(nestedThroughJunctionFile, nestedThroughJunctionDir),
+                "file with ancestor junction above approvedRoot was accepted");
+
+            // Start Menu Programs .lnk shortcut allowance is strictly scoped to .lnk under official Start Menu roots.
+            var userStartPrograms = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+            var commonStartPrograms = Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms);
+            if (!string.IsNullOrWhiteSpace(userStartPrograms))
+            {
+                Check(DeleteSafetyGuard.IsAllowedStartMenuShortcutPath(
+                    Path.Combine(userStartPrograms, "OmegaNotes", "OmegaNotes.lnk"), userStartPrograms),
+                    "user Start Menu .lnk leftover was rejected");
+                Check(!DeleteSafetyGuard.IsAllowedStartMenuShortcutPath(
+                    Path.Combine(userStartPrograms, "OmegaNotes", "not-a-shortcut.exe"), userStartPrograms),
+                    "non-.lnk file inside user Start Menu was wrongly allowed");
+                Check(!DeleteSafetyGuard.IsAllowedStartMenuShortcutPath(
+                    Path.Combine(userStartPrograms, "OmegaNotes", "OmegaNotes.lnk"),
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft")),
+                    "Start Menu shortcut was wrongly allowed with overly broad AppData\\Microsoft root");
+            }
+            if (!string.IsNullOrWhiteSpace(commonStartPrograms))
+            {
+                Check(DeleteSafetyGuard.IsAllowedStartMenuShortcutPath(
+                    Path.Combine(commonStartPrograms, "OmegaNotes", "OmegaNotes.lnk"), commonStartPrograms),
+                    "common Start Menu .lnk leftover was rejected");
+                Check(!DeleteSafetyGuard.IsAllowedStartMenuShortcutPath(
+                    Path.Combine(commonStartPrograms, "OmegaNotes", "OmegaNotes.lnk"),
+                    Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)),
+                    "common Start Menu shortcut was wrongly allowed with overly broad ProgramData root");
+            }
         }
         finally
         {
@@ -402,6 +450,28 @@ internal static class DeleteFeatureTests
             foreach (var process in matches) process.Dispose();
         }
 
+        // Shared/container directories and system executables must never be treated as app-exclusive targets.
+        Check(RunningAppGuard.NormalizeDedicatedDirectory(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), _ => true) == string.Empty,
+            "Program Files was accepted as a dedicated InstallLocation");
+        Check(RunningAppGuard.NormalizeDedicatedDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft"), _ => true) == string.Empty,
+            "shared vendor folder Microsoft was accepted as dedicated InstallLocation");
+        Check(RunningAppGuard.NormalizeDedicatedDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "OmegaNotes"), _ => true).Length > 0,
+            "genuine dedicated app folder was rejected");
+        Check(RunningAppGuard.NormalizeAppExecutable(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe"), _ => true) == string.Empty,
+            "msiexec.exe was accepted as an app executable");
+
+        // Process matching must never kill OS processes, cross-folder runtimes, or unrelated prefixes.
+        Check(!RunningAppGuard.IsBlockingMatch(5000, "explorer", @"C:\Windows\explorer.exe", "Explorer Patcher", string.Empty, string.Empty, string.Empty),
+            "critical OS process explorer matched");
+        Check(!RunningAppGuard.IsBlockingMatch(5001, "python", @"C:\ProgramData\miniconda3\python.exe", "Python 3.13", @"C:\Apps\Python313\", string.Empty, string.Empty),
+            "unrelated miniconda python matched Python 3.13 despite different install folder");
+        Check(!RunningAppGuard.IsBlockingMatch(5002, "python", null, "Python 3.13", string.Empty, string.Empty, string.Empty),
+            "shared runtime process python matched without an install directory");
+        Check(RunningAppGuard.IsBlockingMatch(5003, "python", @"C:\Apps\Python313\python.exe", "Python 3.13", @"C:\Apps\Python313\", string.Empty, string.Empty),
+            "python inside the exact dedicated install folder did not match");
+        Check(RunningAppGuard.IsBlockingMatch(5004, "Signal", null, "Signal Desktop", string.Empty, string.Empty, string.Empty),
+            "exact token-boundary app name did not match");
+
         return Task.CompletedTask;
     }
 
@@ -450,9 +520,13 @@ internal static class DeleteFeatureTests
                 }
             }
 
-            // Junction folder must be rejected.
+            // Junction folder and any child folder beneath an ancestor junction must be rejected.
             CreateJunction(junction, outside);
             ExpectThrows(() => DeleteSafetyGuard.ValidateDedicatedAppDirectory(junction), "junction folder accepted");
+            var childUnderOutside = Path.Combine(outside, "ChildApp");
+            Directory.CreateDirectory(childUnderOutside);
+            ExpectThrows(() => DeleteSafetyGuard.ValidateDedicatedAppDirectory(Path.Combine(junction, "ChildApp")),
+                "directory beneath an ancestor NTFS junction was accepted");
         }
         finally
         {
@@ -544,6 +618,27 @@ internal static class DeleteFeatureTests
             });
             Check(forcePlan.DedicatedInstallFolder is null && forcePlan.InstallFolderSkippedBecauseShared,
                 "ForceClean did not protect a shared InstallLocation");
+
+            // Force clean must infer a verified dedicated folder from DisplayIcon when InstallLocation is blank.
+            var blankInstallPlan = plan with
+            {
+                InstallLocation = string.Empty,
+                DisplayIcon = $"\"{Path.Combine(installDir, "OmegaNotes.exe")}\",0",
+                RegistryPath = @"LocalMachine\Registry64\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\OmegaNotes"
+            };
+            var inferredPlan = AppForceCleaner.BuildPlan(blankInstallPlan, Array.Empty<InstalledApp>(), keyExists: _ => true);
+            Check(inferredPlan.DedicatedInstallFolder is not null &&
+                  inferredPlan.DedicatedInstallFolder.Equals(installDir, StringComparison.OrdinalIgnoreCase) &&
+                  inferredPlan.UninstallRegistryKey is not null,
+                "ForceClean did not infer dedicated folder from DisplayIcon when InstallLocation was blank");
+
+            // Generic subfolder names like "bin" must NOT be inferred as the app's dedicated folder.
+            var genericBinDir = Path.Combine(root, "InstallRoot", "bin");
+            Directory.CreateDirectory(genericBinDir);
+            var genericBinPlan = blankInstallPlan with { DisplayIcon = Path.Combine(genericBinDir, "OmegaNotes.exe") };
+            var notInferredPlan = AppForceCleaner.BuildPlan(genericBinPlan, Array.Empty<InstalledApp>(), keyExists: _ => false);
+            Check(notInferredPlan.DedicatedInstallFolder is null,
+                "ForceClean wrongly inferred a generic non-matching 'bin' folder");
         }
         finally
         {

@@ -22,9 +22,13 @@ public static class AppPaths
 
     public static string RegistryBackupsRoot { get; } = Path.Combine(DataRoot, "RegistryBackups");
 
+    public static string PatchBackupsRoot { get; } = Path.Combine(DataRoot, "PatchBackups");
+
     public static string HistoryPath { get; } = Path.Combine(DataRoot, "history.json");
 
     public static string DeleteHistoryPath { get; } = Path.Combine(DataRoot, "delete-history.json");
+
+    public static string PatchHistoryPath { get; } = Path.Combine(DataRoot, "patch-history.json");
 
     public static string CrashLogPath { get; } = Path.Combine(DataRoot, "crash.log");
 
@@ -42,7 +46,7 @@ public static class AppPaths
     {
         SafePath.RejectReparsePoints(DataRoot);
         Directory.CreateDirectory(DataRoot);
-        foreach (var path in new[] { DownloadsRoot, IconCacheRoot, GitHubCacheRoot, RegistryBackupsRoot, HistoryPath, DeleteHistoryPath, CrashLogPath,
+        foreach (var path in new[] { DownloadsRoot, IconCacheRoot, GitHubCacheRoot, RegistryBackupsRoot, PatchBackupsRoot, HistoryPath, DeleteHistoryPath, PatchHistoryPath, CrashLogPath,
                      UserCatalogPath, SettingsPath, UnsupportedAppsReportPath, UnsupportedAppsIgnorePath, BlockedUpdatesPath,
                      Path.Combine(DataRoot, "assistant-scale.txt"), Path.Combine(DataRoot, "self-maintenance.log") })
             SafePath.RequireInside(DataRoot, path);
@@ -50,6 +54,7 @@ public static class AppPaths
         Directory.CreateDirectory(IconCacheRoot);
         Directory.CreateDirectory(GitHubCacheRoot);
         Directory.CreateDirectory(RegistryBackupsRoot);
+        Directory.CreateDirectory(PatchBackupsRoot);
 
         CreateEmptyJson(UserCatalogPath);
         CreateEmptyJson(UnsupportedAppsIgnorePath);

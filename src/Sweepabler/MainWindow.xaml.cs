@@ -70,6 +70,11 @@ public partial class MainWindow : Window
             DeleteStatusText.Text = Text.Get("RecoverableError");
             DeleteFooterText.Text = message;
         }
+        else if (WorkspaceSwitcher.SelectedDeck == Controls.WorkspaceDeck.Patch)
+        {
+            PatchStatusText.Text = Text.Get("RecoverableError");
+            PatchFooterText.Text = message;
+        }
         else
         {
             SetStatus(Text.Get("RecoverableError"));
@@ -439,6 +444,7 @@ public partial class MainWindow : Window
                 {
                     updatedCount++;
                     await _failureBlockService.ClearFailureAsync(candidate, cancellationToken);
+                    LocalCleanupService.TryDeleteVerifiedInstaller(record.InstallerPath);
                     Updates.Remove(candidate);
                     RefreshFamilies();
 
@@ -785,6 +791,7 @@ public partial class MainWindow : Window
         WorkspaceSwitcher.IsEnabled = !_isBusy && !_isClosing;
         SweepButton.IsEnabled = !_isBusy && !_isClosing && Updates.Any(candidate => candidate.IsSelected && candidate.UpdateAvailable);
         UpdateDeleteButtons();
+        UpdatePatchButtons();
     }
 
     private void SetStatus(string message)

@@ -22,16 +22,20 @@ public partial class DeleteReviewWindow : Window
 
         var text = LocalizationService.Current;
         var cautionText = text.Get("DeleteRuntimeCaution");
+        var brokenText = text.Get("DeleteForceCleanBrokenNote");
         foreach (var app in apps)
         {
             var detailParts = new[] { app.SubtitleLine, app.SourceLine, app.Plan.InstallLocation }
                 .Where(part => !string.IsNullOrWhiteSpace(part));
+            var notes = new List<string>(2);
+            if (app.Plan.Method == AppRemovalMethod.ForceCleanOnly) notes.Add(brokenText);
+            if (app.IsRuntimeOrDriverCaution) notes.Add(cautionText);
             ReviewItems.Add(new DeleteReviewRow(
                 app.DisplayName,
                 string.Join(" · ", detailParts),
                 !string.IsNullOrWhiteSpace(app.SizeDisplay) ? app.SizeDisplay : app.MethodLabel,
                 app.IconSource,
-                app.IsRuntimeOrDriverCaution ? cautionText : string.Empty));
+                string.Join("\n", notes)));
         }
 
         Title = text.Get("DeleteReviewAppsTitle");

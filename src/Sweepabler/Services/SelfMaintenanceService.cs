@@ -112,10 +112,12 @@ internal sealed partial class SelfMaintenanceService(HttpClient httpClient, stri
         var log = SafePath.RequireInside(AppPaths.DataRoot, Path.Combine(AppPaths.DataRoot, "self-maintenance.log"));
         var targetLiteral = Quote(Path.GetFullPath(target));
         var sourceLiteral = Quote(source is null ? "" : Path.GetFullPath(source));
+        var downloadsRootLiteral = Quote(Path.GetFullPath(AppPaths.DownloadsRoot).TrimEnd(Path.DirectorySeparatorChar));
         var nonce = Guid.NewGuid().ToString("N");
         return $$"""
             $target = {{targetLiteral}}
             $source = {{sourceLiteral}}
+            $downloadsRoot = {{downloadsRootLiteral}}
             $expectedHash = {{Quote(expectedHash ?? "")}}
             $log = {{Quote(log)}}
             $temporary = $target + '.update-{{nonce}}'
@@ -149,6 +151,18 @@ internal sealed partial class SelfMaintenanceService(HttpClient httpClient, stri
                     if ($new.HasExited -and $new.ExitCode -ne 0) { throw 'Updated app exited immediately.' }
                     Assert-PlainPath $backup
                     Remove-Item -LiteralPath $backup -Force
+                    if ([IO.File]::Exists($source)) {
+                        Assert-PlainPath $source
+                        Remove-Item -LiteralPath $source -Force
+                        $dir = [IO.Path]::GetDirectoryName($source)
+                        while ($dir -and $dir.StartsWith($downloadsRoot + '\', [StringComparison]::OrdinalIgnoreCase)) {
+                            Assert-PlainPath $dir
+                            if ([IO.Directory]::GetFileSystemEntries($dir).Length -eq 0) {
+                                [IO.Directory]::Delete($dir, $false)
+                                $dir = [IO.Path]::GetDirectoryName($dir)
+                            } else { break }
+                        }
+                    }
                 } else {
                     Remove-Item -LiteralPath $target -Force
                 }

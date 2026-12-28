@@ -189,6 +189,9 @@ public sealed class AppRemovalExecutor
                 break;
             }
 
+            case AppRemovalMethod.ForceCleanOnly:
+                throw new InvalidOperationException(LocalizationService.Current.Get("DeleteNoUninstaller"));
+
             default:
                 throw new NotSupportedException($"Removal method '{plan.Method}' is not supported.");
         }
